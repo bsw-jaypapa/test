@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>톡톡 이름 도감</title>
-<meta name="claude:search" content="아이가 카드를 터치하면 포켓몬 이름을 귀여운 한국어 음성으로 읽어 주는 이름 배우기 카드 앱. 피카츄부터 진화 순서대로 모여 있고 속성별로 골라 볼 수 있으며, 이름을 듣고 고르는 퀴즈가 있다. 부모가 카드마다 사진과 소리를 직접 넣는다. 속성마다 색이 다른 큼직한 스티커북 모양의 플래시카드, 낱말 카드 놀이.">
+<meta name="claude:search" content="아이가 카드를 터치하면 포켓몬 이름을 귀여운 한국어 음성으로 읽어 주는 이름 배우기 카드 앱. 피카츄부터 진화 순서대로 모여 있고 속성별로 골라 볼 수 있으며, 이름을 듣고 고르는 퀴즈가 있다. 카드 그림은 화면에 손가락으로 그리거나 사진으로 넣고, 소리도 넣을 수 있다. 속성마다 색이 다른 큼직한 스티커북 모양의 플래시카드, 낱말 카드 놀이.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
@@ -56,6 +56,11 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
 #ask{font-size:clamp(26px,7vw,40px);text-align:center;line-height:1.25}
 #msg:empty{display:none}
 #set .in{gap:20px}
+#pad{display:block;width:min(100%,56vh);margin:auto;aspect-ratio:1;background:#fff;border-radius:24px;touch-action:none;cursor:crosshair}
+#inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#inks button{height:44px;border-radius:14px;border:3px solid #fff}
+#inks [aria-pressed=true]{border-color:#2b1d14;box-shadow:inset 0 0 0 3px #fff}
+#draw .btn:not(.main):not([aria-pressed=true]){background:#fff}
 </style>
 </head>
 <body>
@@ -69,6 +74,7 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
 <dialog id="big" aria-label="크게 보기"><div class="in">
   <div class="top"><span id="info"></span><button class="btn" data-close>닫기</button></div>
   <button id="say"></button>
+  <button class="btn main" id="goDraw">내가 그리기</button>
   <div class="nav"><button class="btn" id="prev">이전</button><button class="btn" id="next">다음</button></div>
   <div class="panel" id="edit" hidden>
     <div class="row">
@@ -78,6 +84,14 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
     </div>
     <p id="editMsg" role="status"></p>
   </div>
+</div></dialog>
+
+<dialog id="draw" aria-label="그림 그리기"><div class="in">
+  <div class="top"><h2 id="drawName"></h2><div class="row"><button class="btn" data-close>취소</button><button class="btn main" id="keep">다 그렸어요</button></div></div>
+  <canvas id="pad" width="700" height="700" aria-label="그림판"></canvas>
+  <div id="inks"></div>
+  <div class="row"><button class="btn" data-w="10">얇게</button><button class="btn" data-w="26">굵게</button><button class="btn" data-w="70">아주 굵게</button><button class="btn" id="undo">되돌리기</button><button class="btn" id="wipe">모두 지우기</button></div>
+  <p id="drawMsg" role="status"></p>
 </div></dialog>
 
 <dialog id="quiz" aria-label="이름 퀴즈"><div class="in">
@@ -93,6 +107,8 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
     <label for="pitch">목소리 높이 (오른쪽일수록 귀여워요)</label><input type="range" id="pitch" min="0.8" max="2" step="0.1">
     <label for="rate">말하는 빠르기</label><input type="range" id="rate" min="0.5" max="1.3" step="0.1">
     <button class="btn" id="test">들어 보기</button> <span id="voiceMsg" role="status"></span></div>
+  <div><h2>그림 그리기</h2>
+    <p>카드를 열고 “내가 그리기”를 누르면 아이가 손가락으로 그린 그림이 카드에 들어가요. 그림이 있는 카드를 이어 그리거나 지우려면 아래 꾸미기를 켜 주세요.</p></div>
   <div><h2>사진 한꺼번에 넣기</h2>
     <p>파일 이름이 “피카츄.jpg”처럼 카드 이름과 같으면 그 카드에 들어가요. 이름이 다르면 비어 있는 카드에 피카츄부터 차례대로 들어가요.</p>
     <p style="margin-top:10px"><label class="btn main">사진 여러 장 고르기<input type="file" id="many" accept="image/*" multiple></label></p>
@@ -183,7 +199,7 @@ const shown=()=>F.filter(f=>type=='전체'||f.t==type);
 const draw=()=>{
   $('types').innerHTML=['전체',...Object.keys(T)].map(t=>`<button class="btn" data-t="${t}" aria-pressed="${t==type}" ${t==type||!T[t]?'':`style="background:${T[t][0]}"`}>${t}</button>`).join('');
   $('list').innerHTML=shown().map((f,i)=>`<section class="${i?'':'first'}" style="--c:${T[f.t][0]}"><h2>${f.m[0].name}${f.m[1]?' 가족':''}<small>${f.t}</small></h2><div class="line">${f.m.map((p,k)=>(k?`<i class="${f.b&&k>1?'or':''}"></i>`:'')+card(p)).join('')}</div></section>`).join('')};
-const show=()=>{$('big').style.setProperty('--c',T[cur.t][0]);$('info').textContent=`${cur.n}번, ${cur.t}`;$('say').innerHTML=pic(cur)+cur.name;$('edit').hidden=!editing;$('delPic').hidden=!pics[cur.n];$('delSnd').hidden=!snds[cur.n];$('editMsg').textContent=''};
+const show=()=>{$('big').style.setProperty('--c',T[cur.t][0]);$('info').textContent=`${cur.n}번, ${cur.t}`;$('say').innerHTML=pic(cur)+cur.name;$('edit').hidden=!editing;$('goDraw').hidden=!!pics[cur.n]&&!editing;$('delPic').hidden=!pics[cur.n];$('delSnd').hidden=!snds[cur.n];$('editMsg').textContent=''};
 const tell=()=>{pop($('say'));ding([660,990]);talk(cur)};
 const step=d=>{const a=shown().flatMap(f=>f.m);cur=a[(a.indexOf(cur)+d+a.length)%a.length];show();tell()};
 $('types').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const x=$('types').scrollLeft;type=b.dataset.t;draw();$('types').scrollLeft=x}};
@@ -192,6 +208,28 @@ $('say').onclick=tell;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(
 $('big').addEventListener('keydown',e=>{if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',hush));
+
+// 그리기: 700x700 그림판, 획마다 되돌리기용 화면을 저장
+const g=$('pad').getContext('2d',{willReadFrequently:true}),INK={검정:'#2b1d14',빨강:'#e8372c',주황:'#ff8a3c',노랑:'#ffd21f',연두:'#7ed957',초록:'#1f8f4d',하늘:'#5fb8ff',파랑:'#2456c7',보라:'#8a5bd6',분홍:'#ff8fbd',갈색:'#94582b',지우개:'#ffffff'};
+let ink='검정',thick=26,past=[],pen=null,at=null;
+const tools=()=>{$('inks').innerHTML=Object.keys(INK).map(k=>`<button data-k="${k}" aria-label="${k}" aria-pressed="${k==ink}" style="background:${INK[k]}">${k=='지우개'?k:''}</button>`).join('');document.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w==thick))};
+const mark=()=>{past.push(g.getImageData(0,0,700,700));if(past.length>12)past.shift()};
+const blank=()=>{g.fillStyle='#fff';g.fillRect(0,0,700,700)};
+const spot=e=>{const b=$('pad').getBoundingClientRect();return[(e.clientX-b.left)*700/b.width,(e.clientY-b.top)*700/b.height]};
+const dab=to=>{g.strokeStyle=INK[ink];g.lineWidth=thick;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...at);g.lineTo(...to);g.stroke();at=to};
+$('goDraw').onclick=async()=>{hush();past=[];pen=null;blank();tools();$('drawMsg').textContent='';$('drawName').textContent=`${cur.name} 그리기`;
+  if(pics[cur.n])try{const i=new Image();i.src=pics[cur.n];await i.decode();const k=700/Math.max(i.naturalWidth,i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;g.drawImage(i,(700-w)/2,(700-h)/2,w,h)}catch(e){}
+  $('draw').showModal()};
+$('pad').onpointerdown=e=>{if(pen!=null||e.button)return;e.preventDefault();pen=e.pointerId;try{$('pad').setPointerCapture(pen)}catch(x){}mark();at=spot(e);dab(at)};
+$('pad').onpointermove=e=>{if(e.pointerId==pen)dab(spot(e))};
+$('pad').onpointerup=$('pad').onpointercancel=e=>{if(e.pointerId==pen)pen=null};
+$('inks').onclick=e=>{const b=e.target.closest('[data-k]');if(b){ink=b.dataset.k;tools()}};
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{thick=+b.dataset.w;tools()});
+$('undo').onclick=()=>{if(past.length)g.putImageData(past.pop(),0,0)};
+$('wipe').onclick=()=>{mark();blank()};
+$('keep').onclick=async()=>{if(!past.length){$('drawMsg').textContent='먼저 그림을 그려 주세요.';return}
+  const b=await new Promise(r=>$('pad').toBlob(r,'image/png'));if(!b){$('drawMsg').textContent='그림을 저장하지 못했어요. 다시 눌러 주세요.';return}
+  const ok=await put(pics,'p',cur.n,b);draw();show();$('draw').close();$('info').textContent=ok?'그림을 카드에 넣었어요!':saved(ok);tell()};
 
 // 퀴즈
 let q,opts,good=0,done=false;
