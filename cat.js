@@ -88,21 +88,21 @@ let S = null, field, vel, close = false, view = { s: 1, x: 0, y: 0 }, hands = ne
 let cat;
 const newCat = () => ({
   joy: 0, cross: 0, purr: 0, breath: 0, stroked: -9, idle: 0, look: [spring(), spring()], nose: [spring(), spring()], head: [spring(), spring()], roll: spring(),
-  lid: [spring(.04), spring(.04)], blink: 0, blinkAt: 2.5, slow: false, wink: [0, 0], dil: spring(), ear: [spring(), spring()], earAt: 4, paw: [[spring(), spring()], [spring(), spring()]], pawT: [0, 0], startle: 0, rub: 0,
+  lid: [spring(.04), spring(.04)], blink: 0, blinkAt: 2.5, slow: false, wink: [0, 0], dil: spring(), ear: [spring(), spring()], earAt: 4, paw: [[spring(), spring()], [spring(), spring()]], pawT: [0, 0], startle: 0, rub: 0, smile: spring(), angry: spring(), open: spring(), meowT: -9, meowLen: .8, meowAt: 0, tail: 0,
 });
 const LINES = {
-  hello: '손으로 살살 쓸어 보세요', head: '머리를 손에 꾹 기대요', chin: '턱 밑, 거기예요', cheek: '볼을 비벼요', body: '가만히 몸을 맡겨요', bliss: '골골골… 녹아내리는 중',
-  ear: '귀가 간지러워요', nose: '코는 갑자기 누르면 놀라요', paw: '앞발은 좀 부끄러워요', tail: '꼬리는 잘 모르겠대요', against: '결 반대로는 싫대요', fast: '조금만 천천히요', eye: '눈을 꼭 감아 줘요', bye: '더 안 해 주나 기다려요',
+  hello: '손으로 살살 쓸어 보세요', head: '머리를 손에 꾹 기대요', chin: '턱 밑, 거기예요', cheek: '볼을 비벼요', body: '가만히 몸을 맡겨요', bliss: '골골골… 기분 최고예요', sorry: '쓰다듬어 주니 화가 풀려요',
+  ear: '귀가 간지러워요', nose: '코는 갑자기 누르면 놀라요', paw: '야옹! 발은 만지지 마요', tail: '야옹! 꼬리는 싫어요', against: '결 반대로는 싫대요', fast: '조금만 천천히요', eye: '눈을 꼭 감아 줘요', bye: '더 안 해 주나 기다려요',
 };
 let sayT = -9, sayK = '';
-function say(k, hold = 1.6) { if (k === sayK || now - sayT < hold) return; sayK = k; sayT = now; sayEl.textContent = LINES[k]; }
+function say(k, hold = 1.6) { if (k === sayK || (sayK !== 'hello' && now - sayT < hold)) return; sayK = k; sayT = now; sayEl.textContent = LINES[k]; }
 
 function layout() {
   const d = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight;
   if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
   if (!S) return;
-  // 화면 비율이 사진과 많이 다르면(세로 폰) 기본은 사진 전체, 버튼으로 가까이 보기
-  const fill = Math.max(w / 2000, h / S.h) * 1.02, fit = Math.min(w / 2000, h / S.h), odd = fit / fill < .8;
+  // 화면 비율이 사진과 다르면(세로 폰, 맥북의 16:9 사진) 기본은 사진 전체, 버튼으로 가까이 보기
+  const fill = Math.max(w / 2000, h / S.h) * 1.02, fit = Math.min(w / 2000, h / S.h), odd = fit / fill < .91;
   $('zoom').hidden = !odd; const whole = odd && !close, s = whole ? fit : fill;
   if (whole) { view = { s, fade: 1, x: (w - 2000 * s) / 2, y: (h - S.h * s) * (w < h ? .44 : .5) }; return; }
   view = { fade: 0, s, x: clamp(w / 2 - S.focus[0] * s, w - 2000 * s, 0), y: clamp(h * .5 - S.focus[1] * s, h - S.h * s, 0) };
@@ -116,21 +116,29 @@ function zone(x, y) {
   for (let i = 0; i < 2; i++) if (el(S.eyes[i], S.eyes[i][2] * 1.15, S.eyes[i][3] * 1.15) < 1) return 'eye' + i;
   for (let i = 0; i < 2; i++) { const [a, b, c, d, w] = S.ears[i], L = Math.hypot(c - a, d - b), t = ((x - a) * (c - a) + (y - b) * (d - b)) / L / L, s = Math.abs((c - a) * (y - b) - (d - b) * (x - a)) / L; if (t > .15 && t < 1.15 && s < w * .8) return 'ear' + i; }
   for (let i = 0; i < 2; i++) if (el(S.paws[i], S.paws[i][2], S.paws[i][2]) < 1) return 'paw' + i;
+  if (S.tail && el(S.tail, S.tail[2], S.tail[3]) < 1 && (S.name === 'fluffy' || S.at(x, y)[2] >= 1)) return 'tail';
   if (S.at(x, y)[2] < 1) return null;
   if (el(S.head, S.headR[0] * 1.12, S.headR[1] * 1.12) < 1) return y > S.nose[1] + 45 ? 'chin' : y < S.eyes[0][1] - 20 || Math.abs(x - S.nose[0]) < 60 ? 'head' : 'cheek';
-  if (S.tail && el(S.tail, S.tail[2], S.tail[3]) < 1) return 'tail';
   return 'body';
 }
 
 /* ---------- 손 ---------- */
 let now = 0;
+const touchy = z => !!z && (z === 'tail' || z.startsWith('paw'));
+function annoy(z, fresh) { // 민감한 곳: 움찔 + 야옹
+  if (now < (fresh ? cat.meowT + cat.meowLen : cat.meowAt)) return; // 새로 누르면 야옹이 끝나자마자 다시 반응
+  cat.cross = Math.min(1, cat.cross + .5); cat.joy *= .35; cat.blink = 0;
+  cat.meowT = now; cat.meowLen = Sound.meow(cat.cross - .25) || .8; cat.meowAt = now + cat.meowLen + .9;
+  if (z === 'tail') cat.tail = 1; else { cat.pawT[z[3]] = now + 1; cat.tail = Math.max(cat.tail, .6); }
+  say(z === 'tail' ? 'tail' : 'paw', 0);
+}
 function touch(id, x, y) {
   const [X, Y] = toScene(x, y), z = zone(X, Y); if (!z) return false;
-  hands.set(id, { x: X, y: Y, px: X, py: Y, vx: 0, vy: 0, t: now, z, on: 1, k: 0, moved: 0 });
+  hands.set(id, { x: X, y: Y, px: X, py: Y, vx: 0, vy: 0, t: now, z, on: 1, k: 0, moved: 0, dwell: 0 });
   cat.idle = 0;
   if (z === 'nose') { cat.startle = 1; cat.blink = Math.max(cat.blink, .001); cat.slow = false; say('nose', 0); }
   if (z.startsWith('ear')) { cat.ear[z[3]].d += (z[3] === '0' ? -1 : 1) * 9; say('ear', 0); }
-  if (z.startsWith('paw')) { cat.pawT[z[3]] = now + .9; say('paw', 0); }
+  if (touchy(z)) annoy(z, true);
   if (z.startsWith('eye')) say('eye', 0);
   return true;
 }
@@ -148,13 +156,14 @@ function simulate(dt) {
       near = h; h.moved += dist;
       const f = S.at(h.x, h.y), v = Math.hypot(h.vx, h.vy), along = v > 30 ? (h.vx * f[0] + h.vy * f[1]) / v : 0;
       const z = h.z = zone(h.x, h.y) || (h.z && 'off');
+      h.dwell = touchy(z) ? h.dwell + dt : 0; if (h.dwell > .14) annoy(z);
       if (v > 60 && z !== 'off') {
         rub = Math.max(rub, v / 1800 * (.4 + f[2] / 90)); cat.stroked = now;
         const head = z === 'head' || z === 'cheek' || z === 'chin';
         if (v > Math.max(4200, 2600 / view.s)) { bad += .5; say('fast', 2); }
         else if (!head && along < -.6 && f[2] > 5) { bad += .16; if (h.moved > 420) say('against', 3); }
-        else if (z === 'tail') { bad += .12; say('tail', 2.5); }
-        else if (head || z === 'body') { gain += head ? .30 : .2; if (h.moved > 160) say(cat.joy > .72 ? 'bliss' : z, 2.4); }
+        else if (touchy(z)) bad += .2;
+        else if (head || z === 'body') { gain += head ? .5 : .34; if (h.moved > 90) say(cat.cross > .12 ? 'sorry' : cat.joy > .6 ? 'bliss' : z, 1.8); }
         else if (z.startsWith('eye')) gain += .1;
       } else if (z === 'chin' || z === 'cheek' || z === 'head') gain += .03;
     }
@@ -193,8 +202,8 @@ function simulate(dt) {
 function behave(dt, gain, bad, rub, h) {
   const c = cat, quiet = calm.matches, petting = now - c.stroked < .5, since = now - c.stroked;
   c.rub += (rub - c.rub) * Math.min(1, dt * 12);
-  c.cross = clamp(c.cross + (bad - .22) * dt, 0, 1);
-  c.joy = clamp(c.joy + (gain * (1 - c.cross) - bad * .9 - (since > 1.8 ? .075 : 0)) * dt, 0, 1);
+  c.cross = clamp(c.cross + (bad - .17 - (gain > .1 ? .3 : 0)) * dt, 0, 1);
+  c.joy = clamp(c.joy + (gain * (1 - c.cross) - bad * .9 - (since > 2.5 ? .06 : 0)) * dt, 0, 1);
   c.purr += (ss(.04, .38, c.joy) * (1 - ss(.3, .7, c.cross)) - c.purr) * Math.min(1, dt * 1.5);
   c.startle = Math.max(0, c.startle - dt * 1.1); c.idle += dt;
   if (!h && since > 6 && since < 9 && c.joy > .1) say('bye', 3); if (!h && since > 16 && c.stroked > 0) say('hello', 4);
@@ -205,6 +214,10 @@ function behave(dt, gain, bad, rub, h) {
   if (onHead) { const like = 1 - 1.6 * c.cross; tx = clamp(dx, -1, 1) * 24 * like; ty = clamp(dy, -1, 1) * 15 * like - (z === 'chin' ? 26 : 0); tr = clamp(dx, -1, 1) * .07 * like + clamp(h.vx / 2500, -1, 1) * .025; tx += clamp(h.vx * .010, -14, 14); ty += clamp(h.vy * .008, -10, 10); }
   else if (h && z === 'body') { tx = clamp(h.vx * .005, -7, 7); ty = c.joy * 6; }
   if (c.startle) { const s = ss(0, .8, c.startle); ty -= 13 * s; ny -= 9 * s; }
+  const mt = (now - c.meowT) / c.meowLen, mouth = mt < 1 ? ss(0, .22, mt) * (1 - ss(.55, 1, mt)) : 0; ty -= mouth * 12; tr += mouth * .02;
+  const mad = ss(.1, .5, c.cross), glad = petting && gain > .1 ? .75 : 0;
+  pull(c.smile, mad > .15 ? -mad : Math.max(ss(.02, .24, c.joy), glad), 8, .8, dt); pull(c.angry, mad, 12, .85, dt); pull(c.open, mouth, 26, .8, dt);
+  c.tail = Math.max(c.cross > .2 ? .35 : 0, c.tail - dt * .4);
   const eyeAt = h || (hover && c.joy < .5 ? hover : null);
   let lx = 0, ly = 0; if (eyeAt) { const ex = eyeAt.x - S.nose[0], ey = eyeAt.y - S.eyes[0][1], d = Math.hypot(ex, ey) + 260 * u; lx = ex / d; ly = ey / d; }
   nx += lx * 9; ny += ly * 7;
@@ -215,7 +228,7 @@ function behave(dt, gain, bad, rub, h) {
   // 눈: 좋을수록 가늘어진다. 가끔 천천히 깜빡이는 건 고양이식 인사
   if (now > c.blinkAt && !c.blink) { c.blink = .001; c.slow = c.joy > .12 || Math.random() < .3; c.blinkAt = now + 3 + Math.random() * 5; }
   let bl = 0; if (c.blink) { c.blink += dt / (c.slow ? 1.5 : .28); bl = c.blink < .4 ? ss(0, .4, c.blink) : 1 - ss(.55, 1, c.blink); if (c.blink >= 1) c.blink = 0; }
-  const base = c.cross > .3 ? .22 * c.cross : .05 + .42 * ss(.05, .5, c.joy) + (petting || h ? .55 : .12) * ss(.45, .8, c.joy);
+  const base = mad > .15 ? .12 * mad + .22 * mouth : .05 + .42 * ss(.05, .5, c.joy) + (petting || h ? .55 : .12) * ss(.45, .8, c.joy);
   for (let i = 0; i < 2; i++) {
     let e = base; if (h) { const [ex, ey, rx] = S.eyes[i], d = Math.hypot(h.x - ex, h.y - ey) / rx; e = Math.max(e, ss(3.2, 1.3, d) || 1 - ss(1.2, 3.1, d)); }
     e *= 1 - .7 * ss(.2, .9, c.startle) * (c.blink ? 0 : 1); pull(c.lid[i], Math.max(e, bl), c.blink && !c.slow ? 42 : 13, 1, dt);
@@ -248,7 +261,10 @@ function draw() {
     uPhoto: 0, uField: 1, uSize: [2000, S.h], uView: [view.s * 2 / W, view.s * 2 / H, view.x * 2 / W - 1, view.y * 2 / H - 1],
     uHead: [...S.head, ...S.headR], uHeadMove: [c.head[0].v, c.head[1].v, c.nose[0].v, c.nose[1].v], uNeck: S.neck, uNose: S.nose.slice(0, 2), uRoll: c.roll.v,
     uEar: S.ears.flatMap(e => e.slice(0, 4)), uEarMove: [S.ears[0][4], c.ear[0].v, S.ears[1][4], c.ear[1].v],
-    uPaw: S.paws.flat(), uPawMove: c.paw.flatMap(p => [p[0].v, p[1].v]), uBody: S.body, uBreath: (.5 + .5 * Math.sin(c.breath)) * .013,
+    uPaw: S.paws.flat(), uTail: S.tail, uTailMove: quiet ? [0, 0] : [Math.sin(now * 5.2) * 14 * c.tail, Math.sin(now * 7.5) * 34 * c.tail * S.tail[3] / 180],
+    uMouth: S.mouth, uSmile: clamp(c.smile.v, -1, 1), uOpen: clamp(c.open.v, 0, 1), uAngry: clamp(c.angry.v, 0, 1), uBumpR: S.eyes[1][2] * 1.5,
+    uBump: S.eyes.flatMap(([x, y, rx, ry], i) => { const s = i ? 1 : -1, j = clamp(c.smile.v, 0, 1), k = clamp(c.angry.v, 0, 1); // 볼 올리기, 미간 모으기
+      return [x + s * rx * .5, y + ry * 2.7, s * rx * .10 * j, -ry * .42 * j, x - s * rx * .75, y - ry * 1.7, -s * rx * .16 * k, ry * .42 * k]; }), uPawMove: c.paw.flatMap(p => [p[0].v, p[1].v]), uBody: S.body, uBreath: (.5 + .5 * Math.sin(c.breath)) * .013,
     uPurr: quiet ? 0 : c.purr * Math.sin(now * 6.283 * 25) * .75 * (.65 + .35 * Math.sin(now * 2.6)),
     uEye: S.eyes.flatMap(e => e.slice(0, 4)), uEyeB: S.eyes.flatMap((e, i) => [e[4], clamp(c.lid[i].v, 0, 1), e[5], e[6]]),
     uGaze: [c.look[0].v, c.look[1].v], uDilate: c.dil.v, uHand: hand, uFade: view.fade, uHandR: handR() * 1.1, uPx: 1 / view.s / Math.min(devicePixelRatio || 1, 2),

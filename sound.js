@@ -41,6 +41,22 @@ const Sound = {
     const nb = c.createBuffer(1, sr * 3, sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.rubF = flt('bandpass', 2600, .5); this.rubG = gain(); loop(nb, this.rubF, flt('lowpass', 5200), this.rubG);
   },
+  // 야옹: 성대(톱니파) → 입 모양(움직이는 공명 두 개). mad가 클수록 낮고 길고 거칠다
+  meow(mad = .5) {
+    const c = this.ctx; if (!c || !this.on) return .8;
+    const t = c.currentTime + .03, len = .62 + mad * .38 + Math.random() * .1, p = (1.12 - mad * .3) * (.95 + Math.random() * .1);
+    const out = c.createGain(), mouth = c.createBiquadFilter(), o = c.createOscillator(), o2 = c.createOscillator(), vib = c.createOscillator(), vg = c.createGain();
+    const curve = (a, pts) => { a.setValueAtTime(pts[0][1], t); for (const [k, v] of pts.slice(1)) a.linearRampToValueAtTime(v, t + k * len); };
+    o.type = 'sawtooth'; o2.type = 'triangle'; vib.frequency.value = 7 + mad * 14; vg.gain.value = 9 + mad * 16; vib.connect(vg);
+    for (const x of [o, o2]) { vg.connect(x.frequency); curve(x.frequency, [[0, 470 * p], [.22, 690 * p], [.5, 650 * p], [1, 390 * p]]); x.connect(mouth); }
+    mouth.type = 'lowpass'; mouth.Q.value = 1; curve(mouth.frequency, [[0, 500], [.2, 3600], [.55, 3200], [1, 700]]);
+    for (const [f, g, q] of [[[[0, 420], [.25, 980], [.6, 900], [1, 480]], 1, 3.5], [[[0, 2300], [.25, 1900], [.6, 1450], [1, 900]], .75, 5]]) {
+      const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.Q.value = q; curve(b.frequency, f); bg.gain.value = g; mouth.connect(b).connect(bg).connect(out);
+    }
+    curve(out.gain, [[0, 0], [.12, .4], [.5, .36], [.8, .16], [1, 0]]); out.connect(c.destination);
+    for (const x of [o, o2, vib]) { x.start(t); x.stop(t + len + .05); }
+    return len;
+  },
   update(purr, rub) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, k = this.on ? 1 : 0;
