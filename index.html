@@ -33,6 +33,7 @@ section h2 small{font-size:17px}
 .card{flex:1 1 0;max-width:230px;padding:8px 6px 10px;border-radius:22px;background:#fff;box-shadow:0 6px 0 #0002;text-align:center;line-height:1.2;font-size:clamp(15px,4.2vw,22px)}
 .first .card{max-width:320px;font-size:clamp(24px,6vw,38px);padding-bottom:16px}
 .pic{display:grid;place-items:center;aspect-ratio:1;margin-bottom:8px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--c) 28%,#fff)}
+.pic.has{background:#fffef8}
 .pic img{width:100%;height:100%;object-fit:contain}
 .pic svg{width:calc(var(--s)*1%);overflow:visible}
 .pop{animation:pop .5s}
@@ -110,7 +111,7 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
   <div><h2>그림 그리기</h2>
     <p>카드를 열고 “내가 그리기”를 누르면 아이가 손가락으로 그린 그림이 카드에 들어가요. 그림이 있는 카드를 이어 그리거나 지우려면 아래 꾸미기를 켜 주세요.</p></div>
   <div><h2>사진 한꺼번에 넣기</h2>
-    <p>파일 이름이 “피카츄.jpg”처럼 카드 이름과 같으면 그 카드에 들어가요. 이름이 다르면 비어 있는 카드에 피카츄부터 차례대로 들어가요.</p>
+    <p>파일 이름이 “피카츄.jpg”처럼 카드 이름과 같으면 그 카드에 들어가요. 이름이 다르면 비어 있는 카드에 앞에서부터 차례대로 들어가요.</p>
     <p style="margin-top:10px"><label class="btn main">사진 여러 장 고르기<input type="file" id="many" accept="image/*" multiple></label></p>
     <p id="msg" role="status"></p></div>
   <div><h2>카드 하나씩 꾸미기</h2>
@@ -139,7 +140,7 @@ const T={
  드래곤:['#6fd0c8','<path d="M50 4 88 30 78 78 50 96 22 78 12 30z"/>']};
 // [속성, 진화 순서대로 "도감번호 이름", 갈래 진화 여부]
 const F=[
- ['전기','25 피카츄,26 라이츄'],
+ ['전기','172 피츄,25 피카츄,26 라이츄'],
  ['풀','1 이상해씨,2 이상해풀,3 이상해꽃'],
  ['불꽃','4 파이리,5 리자드,6 리자몽'],
  ['물','7 꼬부기,8 어니부기,9 거북왕'],
@@ -165,6 +166,9 @@ const F=[
 ].map(([t,s,b])=>({t,b,m:s.split(',').map((x,k)=>{const[n,name]=x.split(' ');return{n:+n,name,t,s:b&&k?70:[46,62,80][k]}})}));
 const ALL=F.flatMap(f=>f.m),by=n=>ALL.find(p=>p.n==n);
 const pics={},snds={};
+// 처음부터 들어 있는 그림: img/번호.png. 파일이 없으면 기호로 보여 줌
+const art={},ART=[172,25,26],img=n=>pics[n]||art[n];
+const loadArt=()=>Promise.all(ART.map(async n=>{const i=new Image();i.src=`img/${n}.png`;try{await i.decode();art[n]=i.src}catch(e){}})).then(()=>draw());
 
 // 저장소: IndexedDB. 막혀 있으면 화면을 닫을 때까지만 유지
 let db=null;
@@ -191,15 +195,15 @@ const talk=async(...parts)=>{hush();const me=run;for(const p of parts){if(me!=ru
   if(p.name){if(!(snds[p.n]&&await clip(snds[p.n]))&&me==run)await speak(p.name)}else await speak(p)}};
 
 // 화면
-const pic=p=>`<span class="pic" style="--c:${T[p.t][0]};--s:${p.s}">${pics[p.n]?`<img src="${pics[p.n]}" alt="">`:`<svg viewBox="0 0 100 100" fill="#2b1d14" aria-hidden="true">${T[p.t][1]}</svg>`}</span>`;
+const pic=p=>`<span class="pic${img(p.n)?' has':''}" style="--c:${T[p.t][0]};--s:${p.s}">${img(p.n)?`<img src="${img(p.n)}" alt="">`:`<svg viewBox="0 0 100 100" fill="#2b1d14" aria-hidden="true">${T[p.t][1]}</svg>`}</span>`;
 const card=p=>`<button class="card" data-n="${p.n}">${pic(p)}${p.name}</button>`;
 const pop=e=>{e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')};
-let type='전체',cur=ALL[0],editing=false;
+let type='전체',cur=by(25),editing=false;
 const shown=()=>F.filter(f=>type=='전체'||f.t==type);
 const draw=()=>{
   $('types').innerHTML=['전체',...Object.keys(T)].map(t=>`<button class="btn" data-t="${t}" aria-pressed="${t==type}" ${t==type||!T[t]?'':`style="background:${T[t][0]}"`}>${t}</button>`).join('');
-  $('list').innerHTML=shown().map((f,i)=>`<section class="${i?'':'first'}" style="--c:${T[f.t][0]}"><h2>${f.m[0].name}${f.m[1]?' 가족':''}<small>${f.t}</small></h2><div class="line">${f.m.map((p,k)=>(k?`<i class="${f.b&&k>1?'or':''}"></i>`:'')+card(p)).join('')}</div></section>`).join('')};
-const show=()=>{$('big').style.setProperty('--c',T[cur.t][0]);$('info').textContent=`${cur.n}번, ${cur.t}`;$('say').innerHTML=pic(cur)+cur.name;$('edit').hidden=!editing;$('goDraw').hidden=!!pics[cur.n]&&!editing;$('delPic').hidden=!pics[cur.n];$('delSnd').hidden=!snds[cur.n];$('editMsg').textContent=''};
+  $('list').innerHTML=shown().map((f,i)=>`<section class="${i?'':'first'}" style="--c:${T[f.t][0]}"><h2>${f.m[0].n==172?'피카츄':f.m[0].name}${f.m[1]?' 가족':''}<small>${f.t}</small></h2><div class="line">${f.m.map((p,k)=>(k?`<i class="${f.b&&k>1?'or':''}"></i>`:'')+card(p)).join('')}</div></section>`).join('')};
+const show=()=>{$('big').style.setProperty('--c',T[cur.t][0]);$('info').textContent=`${cur.n}번, ${cur.t}`;$('say').innerHTML=pic(cur)+cur.name;$('edit').hidden=!editing;$('goDraw').hidden=!!img(cur.n)&&!editing;$('delPic').hidden=!pics[cur.n];$('delSnd').hidden=!snds[cur.n];$('editMsg').textContent=''};
 const tell=()=>{pop($('say'));ding([660,990]);talk(cur)};
 const step=d=>{const a=shown().flatMap(f=>f.m);cur=a[(a.indexOf(cur)+d+a.length)%a.length];show();tell()};
 $('types').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const x=$('types').scrollLeft;type=b.dataset.t;draw();$('types').scrollLeft=x}};
@@ -235,7 +239,7 @@ $('keep').onclick=async()=>{if(!past.length){$('drawMsg').textContent='먼저 �
 let q,opts,good=0,done=false;
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const askIt=()=>talk(q,'어디 있을까?');
-const ask=()=>{const have=ALL.filter(p=>pics[p.n]),photo=have.length>=3,last=q;
+const ask=()=>{const have=ALL.filter(p=>img(p.n)),photo=have.length>=3,last=q;
   opts=mix((photo?have:ALL).filter(p=>p!=last)).slice(0,3);if(opts.length<3)opts.push(last);
   q=opts[0];opts=mix(opts);done=false;
   $('quiz').style.setProperty('--c','#ffd21f');$('score').textContent=`맞힌 개수 ${good}`;
@@ -261,9 +265,9 @@ $('delSnd').onclick=async()=>{await put(snds,'s',cur.n);show()};
 $('many').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let n=0,bad=0,ok=true;const rest=[];
   const add=async(p,f)=>{try{ok=await put(pics,'p',p.n,await shrink(f))&&ok;n++}catch(x){bad++}};
   for(const f of fs){const s=f.name.normalize('NFC').replace(/\.[^.]*$/,'').trim(),p=ALL.find(p=>p.name==s);$('msg').textContent='사진을 넣고 있어요…';if(p)await add(p,f);else rest.push(f)}
-  let left=0;for(const f of rest){const p=ALL.find(p=>!pics[p.n]);if(p)await add(p,f);else left++}
+  let left=0;for(const f of rest){const p=ALL.find(p=>!img(p.n));if(p)await add(p,f);else left++}
   draw();$('msg').textContent=`${n}장을 넣었어요. ${n?saved(ok):''}${bad?` ${bad}장은 열 수 없었어요.`:''}${left?` 빈 카드가 없어 ${left}장은 넣지 못했어요.`:''}`};
-draw();load();
+draw();load();loadArt();
 }
 </script>
 </body>
