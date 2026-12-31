@@ -58,7 +58,7 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
 #set .in{gap:20px}
 #pad{display:block;width:min(100%,56vh);margin:auto;aspect-ratio:1;background:#fff;border-radius:24px;touch-action:none;cursor:crosshair}
 #inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-#inks button{height:44px;border-radius:14px;border:3px solid #fff}
+#inks button{height:44px;padding:0;font-size:15px;white-space:nowrap;border-radius:14px;border:3px solid #fff}
 #inks [aria-pressed=true]{border-color:#2b1d14;box-shadow:inset 0 0 0 3px #fff}
 #draw .btn:not(.main):not([aria-pressed=true]){background:#fff}
 </style>
@@ -219,8 +219,8 @@ const spot=e=>{const b=$('pad').getBoundingClientRect();return[(e.clientX-b.left
 const dab=to=>{g.strokeStyle=INK[ink];g.lineWidth=thick;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...at);g.lineTo(...to);g.stroke();at=to};
 $('goDraw').onclick=async()=>{hush();past=[];pen=null;blank();tools();$('drawMsg').textContent='';$('drawName').textContent=`${cur.name} 그리기`;
   if(pics[cur.n])try{const i=new Image();i.src=pics[cur.n];await i.decode();const k=700/Math.max(i.naturalWidth,i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;g.drawImage(i,(700-w)/2,(700-h)/2,w,h)}catch(e){}
-  $('draw').showModal()};
-$('pad').onpointerdown=e=>{if(pen!=null||e.button)return;e.preventDefault();pen=e.pointerId;try{$('pad').setPointerCapture(pen)}catch(x){}mark();at=spot(e);dab(at)};
+  $('draw').style.setProperty('--c',T[cur.t][0]);$('draw').showModal()};
+$('pad').onpointerdown=e=>{if(pen!=null||e.button)return;e.preventDefault();$('drawMsg').textContent='';pen=e.pointerId;try{$('pad').setPointerCapture(pen)}catch(x){}mark();at=spot(e);dab(at)};
 $('pad').onpointermove=e=>{if(e.pointerId==pen)dab(spot(e))};
 $('pad').onpointerup=$('pad').onpointercancel=e=>{if(e.pointerId==pen)pen=null};
 $('inks').onclick=e=>{const b=e.target.closest('[data-k]');if(b){ink=b.dataset.k;tools()}};
