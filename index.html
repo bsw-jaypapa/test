@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>고양이 쓰다듬기</title>
+<meta name="claude:search" content="An interactive full-screen photo of a blue-eyed Ragdoll cat that you pet by touch or mouse. Fur bends strand by strand along the stroke, and the cat leans in, closes its eyes, flicks its ears and purrs. Three photos to switch between: fluffy, freshly groomed, and lounging. A virtual pet, cat petting toy, fur simulation.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#15110f;color:#fbf4ee;color-scheme:dark;font:17px/1.5 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none;cursor:default;opacity:0;transition:opacity .45s}
+canvas.on{opacity:1}canvas.cat{cursor:grab}canvas.petting{cursor:grabbing}
+canvas:focus-visible{outline:3px solid #f0929c;outline-offset:-3px}
+footer{position:fixed;inset:auto 0 0;padding:72px max(20px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));display:flex;align-items:end;justify-content:space-between;gap:16px;background:linear-gradient(#15110f00,#15110fd0);pointer-events:none}
+#say{margin:0;padding-bottom:12px;font-size:19px;line-height:1.35;text-shadow:0 1px 10px #000a;word-break:keep-all;text-wrap:balance}
+nav{display:flex;gap:8px;flex:none}
+button{pointer-events:auto;width:52px;height:52px;padding:0;border:2px solid #fbf4ee59;border-radius:14px;background:#15110f center/cover;color:inherit;cursor:pointer;transition:border-color .2s,transform .2s}
+button:active{transform:scale(.94)}
+button[aria-pressed=true]{border-color:#f0929c}
+button:focus-visible{outline:3px solid #f0929c;outline-offset:3px}
+#sound{border-color:transparent;background:#15110f99}
+#sound svg{display:block;margin:auto;width:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#sound[aria-pressed=true]{border-color:transparent}
+#sound[aria-pressed=true] .off,#sound[aria-pressed=false] .wave{display:none}
+@media(max-width:560px){footer{flex-direction:column;align-items:center;gap:0}#say{text-align:center}}
+@media(prefers-reduced-motion:reduce){canvas,button{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="cat" tabindex="0" role="img" aria-label="파란 눈의 고양이. 손가락이나 마우스로 쓰다듬으세요. 스페이스 키를 누르고 있으면 머리를 쓰다듬습니다."></canvas>
+<footer>
+  <p id="say" role="status">고양이를 부르는 중</p>
+  <nav aria-label="사진과 소리">
+    <button id="s0" data-s="fluffy" aria-label="복슬복슬한 사진" title="복슬복슬" style="background-image:url(assets/fluffy-thumb.jpg)"></button>
+    <button id="s1" data-s="loaf" aria-label="미용한 사진" title="미용한 날" style="background-image:url(assets/loaf-thumb.jpg)"></button>
+    <button id="s2" data-s="lounge" aria-label="누워 있는 사진" title="누워서" style="background-image:url(assets/lounge-thumb.jpg)"></button>
+    <button id="sound" aria-pressed="true" aria-label="소리" title="소리"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="wave" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg></button>
+  </nav>
+</footer>
+<script src="scenes.js"></script>
+<script src="shaders.js"></script>
+<script src="sound.js"></script>
+<script src="cat.js"></script>
+</body>
+</html>
