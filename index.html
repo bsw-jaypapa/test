@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>톡톡 이름 도감</title>
+<meta name="claude:search" content="아이가 카드를 터치하면 포켓몬 이름을 귀여운 한국어 음성으로 읽어 주는 이름 배우기 카드 앱. 피카츄부터 진화 순서대로 모여 있고 속성별로 골라 볼 수 있으며, 이름을 듣고 고르는 퀴즈가 있다. 부모가 카드마다 사진과 소리를 직접 넣는다. 속성마다 색이 다른 큼직한 스티커북 모양의 플래시카드, 낱말 카드 놀이.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#fff;color:#2b1d14;font:17px/1.5 Jua,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:4px solid #2b1d14;outline-offset:2px}
+[hidden]{display:none!important}
+header{padding:20px max(4vw,16px) 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:400}
+h2{margin:0;font-size:24px;font-weight:400;line-height:1.2}
+p{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:48px;padding:8px 20px;border-radius:24px;background:#f1ebe4;display:inline-flex;align-items:center;justify-content:center}
+.btn.main{background:#e8372c;color:#fff}
+.btn[aria-pressed=true]{background:#2b1d14;color:#fff}
+#types{display:flex;gap:8px;overflow-x:auto;padding:4px max(4vw,16px) 16px}
+#types .btn{flex:none}
+#list{display:grid;grid-template-columns:minmax(0,1fr)}
+section{background:var(--c);padding:20px max(4vw,16px) 26px}
+section h2{margin-bottom:12px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+section h2 small{font-size:17px}
+.line{display:flex;align-items:center;justify-content:center;gap:6px}
+.line i{flex:none;width:0;border:8px solid transparent;border-left:12px solid #2b1d14;border-right:0}
+.line i.or{border:0;width:8px;height:8px;border-radius:50%;background:#2b1d14}
+.card{flex:1 1 0;max-width:230px;padding:8px 6px 10px;border-radius:22px;background:#fff;box-shadow:0 6px 0 #0002;text-align:center;line-height:1.2;font-size:clamp(15px,4.2vw,22px)}
+.first .card{max-width:320px;font-size:clamp(24px,6vw,38px);padding-bottom:16px}
+.pic{display:grid;place-items:center;aspect-ratio:1;margin-bottom:8px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--c) 28%,#fff)}
+.pic img{width:100%;height:100%;object-fit:contain}
+.pic svg{width:calc(var(--s)*1%);overflow:visible}
+.pop{animation:pop .5s}
+@keyframes pop{30%{transform:scale(1.12) rotate(-3deg)}60%{transform:scale(.96) rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+@media(min-width:900px){#list{grid-template-columns:repeat(2,minmax(0,1fr))}.first,section:last-child:nth-child(even){grid-column:1/-1}}
+dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;color:inherit;background:var(--c,#fff)}
+.in{min-height:100%;max-width:720px;margin:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#say{background:#fff;border-radius:32px;padding:14px;width:min(100%,58vh);margin:auto;box-shadow:0 8px 0 #0002;font-size:clamp(38px,11vw,68px);line-height:1.15}
+.nav{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nav .btn{background:#fff;min-height:64px;font-size:22px}
+.panel{background:#fff;border-radius:22px;padding:16px;display:grid;gap:12px}
+label.btn{position:relative;cursor:pointer}
+label.btn input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:16px}
+label.btn:focus-within{outline:4px solid #2b1d14}
+input[type=range]{width:100%;height:44px;accent-color:#e8372c}
+#opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-block:auto}
+#opts .card{max-width:none}
+#opts .no{opacity:.4}
+#ask{font-size:clamp(26px,7vw,40px);text-align:center;line-height:1.25}
+#msg:empty{display:none}
+#set .in{gap:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>톡톡 이름 도감</h1>
+  <div class="row"><button class="btn main" id="goQuiz">이름 퀴즈</button><button class="btn" id="goSet">부모님 설정</button></div>
+</header>
+<nav id="types" aria-label="속성별로 보기"></nav>
+<main id="list"></main>
+
+<dialog id="big" aria-label="크게 보기"><div class="in">
+  <div class="top"><span id="info"></span><button class="btn" data-close>닫기</button></div>
+  <button id="say"></button>
+  <div class="nav"><button class="btn" id="prev">이전</button><button class="btn" id="next">다음</button></div>
+  <div class="panel" id="edit" hidden>
+    <div class="row">
+      <label class="btn main">사진 고르기<input type="file" id="onePic" accept="image/*"></label>
+      <label class="btn">소리 고르기<input type="file" id="oneSnd" accept="audio/*"></label>
+      <button class="btn" id="delPic">사진 지우기</button><button class="btn" id="delSnd">소리 지우기</button>
+    </div>
+    <p id="editMsg" role="status"></p>
+  </div>
+</div></dialog>
+
+<dialog id="quiz" aria-label="이름 퀴즈"><div class="in">
+  <div class="top"><span id="score"></span><button class="btn" data-close>닫기</button></div>
+  <p id="ask" role="status"></p>
+  <div id="opts"></div>
+  <div class="nav"><button class="btn" id="again">다시 듣기</button><button class="btn" id="skip">다음 문제</button></div>
+</div></dialog>
+
+<dialog id="set" aria-label="부모님 설정"><div class="in">
+  <div class="top"><h2>부모님 설정</h2><button class="btn" data-close>닫기</button></div>
+  <div><h2>목소리</h2>
+    <label for="pitch">목소리 높이 (오른쪽일수록 귀여워요)</label><input type="range" id="pitch" min="0.8" max="2" step="0.1">
+    <label for="rate">말하는 빠르기</label><input type="range" id="rate" min="0.5" max="1.3" step="0.1">
+    <button class="btn" id="test">들어 보기</button> <span id="voiceMsg" role="status"></span></div>
+  <div><h2>사진 한꺼번에 넣기</h2>
+    <p>파일 이름이 “피카츄.jpg”처럼 카드 이름과 같으면 그 카드에 들어가요. 이름이 다르면 비어 있는 카드에 피카츄부터 차례대로 들어가요.</p>
+    <p style="margin-top:10px"><label class="btn main">사진 여러 장 고르기<input type="file" id="many" accept="image/*" multiple></label></p>
+    <p id="msg" role="status"></p></div>
+  <div><h2>카드 하나씩 꾸미기</h2>
+    <p>켜 두면 카드를 크게 볼 때 사진과 소리를 바꾸는 버튼이 나와요. 엄마 아빠가 녹음한 파일도 넣을 수 있어요.</p>
+    <p style="margin-top:10px"><button class="btn" id="mode" aria-pressed="false">꾸미기 켜기</button></p></div>
+  <p>사진과 소리는 이 기기의 브라우저에만 저장돼요. 브라우저 기록을 지우면 함께 사라지니 원본은 따로 보관해 주세요.</p>
+</div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+// 속성: 색과 직접 그린 단순한 기호 (캐릭터 그림이 아님)
+const T={
+ 전기:['#ffd21f','<path d="M58 4 18 56h26L36 96l46-56H54z"/>'],
+ 풀:['#7ed957','<path d="M14 86C2 34 40 8 90 10c4 50-22 86-66 70l30-36-40 42z"/>'],
+ 불꽃:['#ff8a3c','<path d="M52 4c6 22 32 32 32 58a34 34 0 0 1-68 0c0-14 8-24 14-32 2 10 6 14 12 16C38 30 42 14 52 4z"/>'],
+ 물:['#5fb8ff','<path d="M50 4c16 24 32 38 32 58a32 32 0 0 1-64 0C18 42 34 28 50 4z"/>'],
+ 벌레:['#b9d532','<path d="M46 50C40 14 4 8 6 34c1 14 14 20 26 20C16 58 14 88 32 88c10 0 14-14 14-26zM54 50C60 14 96 8 94 34c-1 14-14 20-26 20 16 4 18 34 0 34-10 0-14-14-14-26z"/>'],
+ 비행:['#a9c8ff','<path d="M6 26c30-2 48-12 88-14-4 14-12 20-22 22 6 2 8 2 12 2-6 12-16 16-26 16 4 2 6 2 8 2-10 14-26 16-36 14L10 88c4-16 10-24 14-30C12 52 6 40 6 26z"/>'],
+ 노말:['#e6c9a3','<path d="m50 5 13 29 32 4-24 21 7 32-28-16-28 16 7-32L5 38l32-4z"/>'],
+ 땅:['#dda15e','<path d="M4 84 34 24l18 32 12-16 32 44z"/>'],
+ 고스트:['#b79bf0','<path d="M64 6a46 46 0 1 0 30 62A38 38 0 0 1 64 6z"/>'],
+ 격투:['#f28b82','<path d="M22 14h12v26h32V14h12v10h12v52H78v10H66V60H34v26H22V76H10V24h12z"/>'],
+ 바위:['#c3b091','<path d="M28 16h38l28 34-14 36H18L6 52z"/>'],
+ 에스퍼:['#ff9ec7','<path fill-rule="evenodd" d="M2 50q48-60 96 0-48 60-96 0zm48-20a20 20 0 1 0 .1 0z"/>'],
+ 드래곤:['#6fd0c8','<path d="M50 4 88 30 78 78 50 96 22 78 12 30z"/>']};
+// [속성, 진화 순서대로 "도감번호 이름", 갈래 진화 여부]
+const F=[
+ ['전기','25 피카츄,26 라이츄'],
+ ['풀','1 이상해씨,2 이상해풀,3 이상해꽃'],
+ ['불꽃','4 파이리,5 리자드,6 리자몽'],
+ ['물','7 꼬부기,8 어니부기,9 거북왕'],
+ ['벌레','10 캐터피,11 단데기,12 버터플'],
+ ['비행','16 구구,17 피죤,18 피죤투'],
+ ['노말','133 이브이,134 샤미드,135 쥬피썬더,136 부스터',1],
+ ['노말','39 푸린,40 푸크린'],
+ ['물','54 고라파덕,55 골덕'],
+ ['노말','52 나옹,53 페르시온'],
+ ['불꽃','37 식스테일,38 나인테일'],
+ ['불꽃','58 가디,59 윈디'],
+ ['땅','50 디그다,51 닥트리오'],
+ ['물','60 발챙이,61 슈륙챙이,62 강챙이'],
+ ['격투','66 알통몬,67 근육몬,68 괴력몬'],
+ ['바위','74 꼬마돌,75 데구리,76 딱구리'],
+ ['고스트','92 고오스,93 고우스트,94 팬텀'],
+ ['물','129 잉어킹,130 갸라도스'],
+ ['드래곤','147 미뇽,148 신뇽,149 망나뇽'],
+ ['물','131 라프라스'],
+ ['노말','143 잠만보'],
+ ['에스퍼','150 뮤츠'],
+ ['에스퍼','151 뮤']
+].map(([t,s,b])=>({t,b,m:s.split(',').map((x,k)=>{const[n,name]=x.split(' ');return{n:+n,name,t,s:b&&k?70:[46,62,80][k]}})}));
+const ALL=F.flatMap(f=>f.m),by=n=>ALL.find(p=>p.n==n);
+const pics={},snds={};
+
+// 저장소: IndexedDB. 막혀 있으면 화면을 닫을 때까지만 유지
+let db=null;
+const wait=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const write=fn=>new Promise((ok,no)=>{if(!db)return no(Error('no db'));const x=db.transaction('f','readwrite');fn(x.objectStore('f'));x.oncomplete=ok;x.onerror=x.onabort=()=>no(x.error)});
+const put=(box,k,n,blob)=>{if(box[n])URL.revokeObjectURL(box[n]);if(blob)box[n]=URL.createObjectURL(blob);else delete box[n];
+  return write(s=>blob?s.put(blob,k+n):s.delete(k+n)).then(()=>true,()=>false)};
+const load=async()=>{try{const r=indexedDB.open('name-cards',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');db=await wait(r);
+  const s=db.transaction('f').objectStore('f'),[k,v]=await Promise.all([wait(s.getAllKeys()),wait(s.getAll())]);
+  k.forEach((key,i)=>{(key[0]=='p'?pics:snds)[key.slice(1)]=URL.createObjectURL(v[i])});draw()}catch(e){}};
+
+// 소리
+const opt={pitch:1.7,rate:.9};
+try{Object.assign(opt,JSON.parse(localStorage.getItem('voice')||'{}'))}catch(e){}
+const synth=window.speechSynthesis;let run=0,audio=null,ctx=null,keep=null;
+const voice=()=>{const v=synth?synth.getVoices().filter(v=>/^ko/i.test(v.lang)):[];return v.find(v=>/yuna|유나|sunhi|google|female/i.test(v.name))||v[0]};
+if(synth){synth.getVoices();synth.onvoiceschanged=()=>synth.getVoices()}
+const ding=(notes)=>{try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();notes.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.09;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.2)})}catch(e){}};
+const speak=text=>new Promise(ok=>{if(!synth)return ok();const u=keep=new SpeechSynthesisUtterance(text),v=voice();u.lang='ko-KR';if(v)u.voice=v;u.pitch=opt.pitch;u.rate=opt.rate;u.onend=u.onerror=ok;synth.speak(u)});
+const clip=url=>new Promise(ok=>{audio=new Audio(url);audio.onended=()=>ok(true);audio.onerror=()=>ok(false);audio.play().catch(()=>ok(false))});
+const hush=()=>{run++;if(audio)audio.pause();if(synth)synth.cancel()};
+// 카드 객체는 이름(넣은 소리가 있으면 그 소리), 문자열은 음성 합성으로 이어서 말하기
+const talk=async(...parts)=>{hush();const me=run;for(const p of parts){if(me!=run)return;
+  if(p.name){if(!(snds[p.n]&&await clip(snds[p.n]))&&me==run)await speak(p.name)}else await speak(p)}};
+
+// 화면
+const pic=p=>`<span class="pic" style="--c:${T[p.t][0]};--s:${p.s}">${pics[p.n]?`<img src="${pics[p.n]}" alt="">`:`<svg viewBox="0 0 100 100" fill="#2b1d14" aria-hidden="true">${T[p.t][1]}</svg>`}</span>`;
+const card=p=>`<button class="card" data-n="${p.n}">${pic(p)}${p.name}</button>`;
+const pop=e=>{e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')};
+let type='전체',cur=ALL[0],editing=false;
+const shown=()=>F.filter(f=>type=='전체'||f.t==type);
+const draw=()=>{
+  $('types').innerHTML=['전체',...Object.keys(T)].map(t=>`<button class="btn" data-t="${t}" aria-pressed="${t==type}" ${t==type||!T[t]?'':`style="background:${T[t][0]}"`}>${t}</button>`).join('');
+  $('list').innerHTML=shown().map((f,i)=>`<section class="${i?'':'first'}" style="--c:${T[f.t][0]}"><h2>${f.m[0].name}${f.m[1]?' 가족':''}<small>${f.t}</small></h2><div class="line">${f.m.map((p,k)=>(k?`<i class="${f.b&&k>1?'or':''}"></i>`:'')+card(p)).join('')}</div></section>`).join('')};
+const show=()=>{$('big').style.setProperty('--c',T[cur.t][0]);$('info').textContent=`${cur.n}번, ${cur.t}`;$('say').innerHTML=pic(cur)+cur.name;$('edit').hidden=!editing;$('delPic').hidden=!pics[cur.n];$('delSnd').hidden=!snds[cur.n];$('editMsg').textContent=''};
+const tell=()=>{pop($('say'));ding([660,990]);talk(cur)};
+const step=d=>{const a=shown().flatMap(f=>f.m);cur=a[(a.indexOf(cur)+d+a.length)%a.length];show();tell()};
+$('types').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const x=$('types').scrollLeft;type=b.dataset.t;draw();$('types').scrollLeft=x}};
+$('list').onclick=e=>{const b=e.target.closest('[data-n]');if(b){cur=by(b.dataset.n);show();$('big').showModal();tell()}};
+$('say').onclick=tell;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('big').addEventListener('keydown',e=>{if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',hush));
+
+// 퀴즈
+let q,opts,good=0,done=false;
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const askIt=()=>talk(q,'어디 있을까?');
+const ask=()=>{const have=ALL.filter(p=>pics[p.n]),photo=have.length>=3,last=q;
+  opts=mix((photo?have:ALL).filter(p=>p!=last)).slice(0,3);if(opts.length<3)opts.push(last);
+  q=opts[0];opts=mix(opts);done=false;
+  $('quiz').style.setProperty('--c','#ffd21f');$('score').textContent=`맞힌 개수 ${good}`;
+  $('ask').textContent=photo?`${q.name}, 어디 있을까?`:'잘 듣고 이름을 찾아봐!';
+  $('opts').innerHTML=opts.map(p=>photo?`<button class="card" data-n="${p.n}" aria-label="보기 ${opts.indexOf(p)+1}">${pic(p)}</button>`:card(p)).join('');askIt()};
+$('goQuiz').onclick=()=>{good=0;$('quiz').showModal();ask()};
+$('again').onclick=()=>askIt();$('skip').onclick=ask;
+$('opts').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||done)return;const p=by(b.dataset.n);pop(b);
+  if(p==q){done=true;good++;$('score').textContent=`맞힌 개수 ${good}`;$('ask').textContent=`딩동댕! ${p.name}!`;$('opts').querySelectorAll('.card').forEach(c=>c.classList.toggle('no',c!=b));ding([523,659,784,1047]);talk('딩동댕!',p)}
+  else{b.classList.add('no');$('ask').textContent=`이건 ${p.name}! 다시 찾아볼까?`;ding([330,262]);talk('이건',p,'다시 찾아볼까?')}};
+
+// 부모님 설정
+const shrink=async f=>{const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,700/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,i.naturalWidth*k);c.height=Math.max(1,i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/webp',.86));if(!b)throw Error('encode');return b}finally{URL.revokeObjectURL(u)}};
+const saved=ok=>ok?'저장했어요.':'넣었지만 이 브라우저에는 저장되지 않아요. 창을 닫으면 사라져요.';
+$('goSet').onclick=()=>$('set').showModal();
+for(const k of['pitch','rate']){$(k).value=opt[k];$(k).oninput=()=>{opt[k]=+$(k).value;try{localStorage.setItem('voice',JSON.stringify(opt))}catch(e){}}}
+$('test').onclick=()=>{$('voiceMsg').textContent=voice()?'':'한국어 음성을 찾지 못했어요. 소리가 안 나면 기기 설정에서 한국어 음성을 받거나 Safari, Chrome으로 열어 주세요.';talk('안녕! 나는 피카츄를 좋아해!')};
+$('mode').onclick=()=>{editing=!editing;$('mode').setAttribute('aria-pressed',editing);$('mode').textContent=editing?'꾸미기 끄기':'꾸미기 켜기'};
+$('onePic').onchange=async e=>{const f=e.target.files[0],p=cur;e.target.value='';if(!f)return;try{const ok=await put(pics,'p',p.n,await shrink(f));draw();show();$('editMsg').textContent=saved(ok)}catch(x){$('editMsg').textContent='이 사진은 열 수 없어요. JPG나 PNG로 골라 주세요.'}};
+$('oneSnd').onchange=async e=>{const f=e.target.files[0],p=cur;e.target.value='';if(!f)return;const ok=await put(snds,'s',p.n,f);show();$('editMsg').textContent=saved(ok);tell()};
+$('delPic').onclick=async()=>{await put(pics,'p',cur.n);draw();show()};
+$('delSnd').onclick=async()=>{await put(snds,'s',cur.n);show()};
+$('many').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let n=0,bad=0,ok=true;const rest=[];
+  const add=async(p,f)=>{try{ok=await put(pics,'p',p.n,await shrink(f))&&ok;n++}catch(x){bad++}};
+  for(const f of fs){const s=f.name.normalize('NFC').replace(/\.[^.]*$/,'').trim(),p=ALL.find(p=>p.name==s);$('msg').textContent='사진을 넣고 있어요…';if(p)await add(p,f);else rest.push(f)}
+  let left=0;for(const f of rest){const p=ALL.find(p=>!pics[p.n]);if(p)await add(p,f);else left++}
+  draw();$('msg').textContent=`${n}장을 넣었어요. ${n?saved(ok):''}${bad?` ${bad}장은 열 수 없었어요.`:''}${left?` 빈 카드가 없어 ${left}장은 넣지 못했어요.`:''}`};
+draw();load();
+}
+</script>
+</body>
+</html>
