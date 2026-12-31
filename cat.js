@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), canvas = $('cat'), sayEl = $('say');
-const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const spring = (v = 0) => ({ v, d: 0 });
@@ -84,7 +84,7 @@ const load = name => cache[name] ||= (async () => {
 })().catch(e => { delete cache[name]; throw e; });
 
 /* ---------- 상태 ---------- */
-let S = null, field, vel, view = { s: 1, x: 0, y: 0 }, hands = new Map(), hover = null;
+let S = null, field, vel, close = false, view = { s: 1, x: 0, y: 0 }, hands = new Map(), hover = null;
 let cat;
 const newCat = () => ({
   joy: 0, cross: 0, purr: 0, breath: 0, stroked: -9, idle: 0, look: [spring(), spring()], nose: [spring(), spring()], head: [spring(), spring()], roll: spring(),
@@ -101,11 +101,14 @@ function layout() {
   const d = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight;
   if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
   if (!S) return;
-  const s = Math.max(w / 2000, h / S.h) * 1.02;
-  view = { s, x: clamp(w / 2 - S.focus[0] * s, w - 2000 * s, 0), y: clamp(h * .5 - S.focus[1] * s, h - S.h * s, 0) };
+  // 화면 비율이 사진과 많이 다르면(세로 폰) 기본은 사진 전체, 버튼으로 가까이 보기
+  const fill = Math.max(w / 2000, h / S.h) * 1.02, fit = Math.min(w / 2000, h / S.h), odd = fit / fill < .8;
+  $('zoom').hidden = !odd; const whole = odd && !close, s = whole ? fit : fill;
+  if (whole) { view = { s, fade: 1, x: (w - 2000 * s) / 2, y: (h - S.h * s) * (w < h ? .44 : .5) }; return; }
+  view = { fade: 0, s, x: clamp(w / 2 - S.focus[0] * s, w - 2000 * s, 0), y: clamp(h * .5 - S.focus[1] * s, h - S.h * s, 0) };
 }
 const toScene = (x, y) => [(x - view.x) / view.s, (y - view.y) / view.s];
-const handR = () => clamp(58 / view.s, 55, 125);
+const handR = () => clamp(58 / view.s, 55, 170);
 
 function zone(x, y) {
   const el = (c, rx, ry) => Math.hypot((x - c[0]) / rx, (y - c[1]) / ry);
@@ -148,7 +151,7 @@ function simulate(dt) {
       if (v > 60 && z !== 'off') {
         rub = Math.max(rub, v / 1800 * (.4 + f[2] / 90)); cat.stroked = now;
         const head = z === 'head' || z === 'cheek' || z === 'chin';
-        if (v > 4200) { bad += .5; say('fast', 2); }
+        if (v > Math.max(4200, 2600 / view.s)) { bad += .5; say('fast', 2); }
         else if (!head && along < -.6 && f[2] > 5) { bad += .16; if (h.moved > 420) say('against', 3); }
         else if (z === 'tail') { bad += .12; say('tail', 2.5); }
         else if (head || z === 'body') { gain += head ? .30 : .2; if (h.moved > 160) say(cat.joy > .72 ? 'bliss' : z, 2.4); }
@@ -192,7 +195,7 @@ function behave(dt, gain, bad, rub, h) {
   c.rub += (rub - c.rub) * Math.min(1, dt * 12);
   c.cross = clamp(c.cross + (bad - .22) * dt, 0, 1);
   c.joy = clamp(c.joy + (gain * (1 - c.cross) - bad * .9 - (since > 1.8 ? .075 : 0)) * dt, 0, 1);
-  c.purr += (ss(.16, .7, c.joy) * (1 - ss(.3, .7, c.cross)) - c.purr) * Math.min(1, dt * 1.5);
+  c.purr += (ss(.04, .38, c.joy) * (1 - ss(.3, .7, c.cross)) - c.purr) * Math.min(1, dt * 1.5);
   c.startle = Math.max(0, c.startle - dt * 1.1); c.idle += dt;
   if (!h && since > 6 && since < 9 && c.joy > .1) say('bye', 3); if (!h && since > 16 && c.stroked > 0) say('hello', 4);
 
@@ -248,9 +251,9 @@ function draw() {
     uPaw: S.paws.flat(), uPawMove: c.paw.flatMap(p => [p[0].v, p[1].v]), uBody: S.body, uBreath: (.5 + .5 * Math.sin(c.breath)) * .013,
     uPurr: quiet ? 0 : c.purr * Math.sin(now * 6.283 * 25) * .75 * (.65 + .35 * Math.sin(now * 2.6)),
     uEye: S.eyes.flatMap(e => e.slice(0, 4)), uEyeB: S.eyes.flatMap((e, i) => [e[4], clamp(c.lid[i].v, 0, 1), e[5], e[6]]),
-    uGaze: [c.look[0].v, c.look[1].v], uDilate: c.dil.v, uHand: hand, uHandR: handR() * 1.1, uPx: 1 / view.s / Math.min(devicePixelRatio || 1, 2),
+    uGaze: [c.look[0].v, c.look[1].v], uDilate: c.dil.v, uHand: hand, uFade: view.fade, uHandR: handR() * 1.1, uPx: 1 / view.s / Math.min(devicePixelRatio || 1, 2),
   };
-  gl.disable(gl.BLEND); set(photoP, u); gl.bindVertexArray(meshV.v); gl.drawElements(gl.TRIANGLES, meshN, gl.UNSIGNED_INT, 0);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND); set(photoP, u); gl.bindVertexArray(meshV.v); gl.drawElements(gl.TRIANGLES, meshN, gl.UNSIGNED_INT, 0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); set(furP, u); gl.bindVertexArray(S.hairV.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 14, S.hairN);
   gl.bindVertexArray(null);
 }
@@ -276,7 +279,8 @@ for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.add
 canvas.addEventListener('pointerleave', () => hover = null);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
-addEventListener('pointerup', () => Sound.start());
+// 아이폰은 손을 '뗄 때'만 소리 재생을 허락한다
+for (const n of ['pointerup', 'touchend', 'click']) addEventListener(n, () => Sound.start(), true);
 
 let auto = 0; // 키보드: 스페이스를 누르고 있으면 이마에서 볼로 쓰다듬는다
 function autoStroke() {
@@ -288,13 +292,13 @@ canvas.addEventListener('keydown', e => { if (e.code === 'Space' && S) { e.preve
 const stop = () => { auto = 0; lift('key'); };
 canvas.addEventListener('keyup', e => e.code === 'Space' && stop());
 addEventListener('blur', () => { stop(); hands.forEach(h => h.on = 0); });
-document.addEventListener('visibilitychange', () => { if (Sound.ctx) document.hidden ? Sound.ctx.suspend() : Sound.ctx.resume().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) Sound.hush?.pause(); if (Sound.ctx) document.hidden ? Sound.ctx.suspend() : Sound.ctx.resume().catch(() => {}); });
 
 const buttons = [...document.querySelectorAll('[data-s]')];
 let want = '';
 async function show(name) {
   if (want === name) return; want = name; buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.s === name));
-  canvas.classList.remove('on');
+  canvas.classList.remove('on'); $('back').style.backgroundImage = `url(assets/${name}-thumb.jpg)`;
   try {
     const [s] = await Promise.all([load(name), new Promise(r => setTimeout(r, S ? 420 : 0))]); if (want !== name) return;
     S = s; field = new Float32Array(FW * S.fh * 4); vel = new Float32Array(field.length); hands.clear(); hover = null; cat = newCat(); cat.blinkAt = now + 2; cat.earAt = now + 3.5; cat.stroked = -99;
@@ -302,7 +306,8 @@ async function show(name) {
   } catch (e) { console.error(e); if (want === name) { want = ''; sayEl.textContent = '사진을 불러오지 못했어요. 새로고침해 주세요'; } }
 }
 buttons.forEach(b => b.onclick = () => show(b.dataset.s));
-$('sound').onclick = () => { Sound.on = !Sound.on; $('sound').setAttribute('aria-pressed', Sound.on); Sound.start(); };
+$('sound').onclick = () => { Sound.on = !Sound.on; $('sound').setAttribute('aria-pressed', Sound.on); if (Sound.on) { Sound.start(); if (Sound.ctx) Sound.demo = Sound.ctx.currentTime + 2.5; } else Sound.hush?.pause(); };
+$('zoom').onclick = () => { close = !close; $('zoom').setAttribute('aria-pressed', close); hands.clear(); layout(); };
 addEventListener('resize', layout);
 canvas.addEventListener('webglcontextlost', () => { S = null; sayEl.textContent = '화면이 초기화됐어요. 새로고침해 주세요'; });
 

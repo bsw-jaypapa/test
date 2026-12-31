@@ -32,12 +32,15 @@ vec4 place(vec2 p){ vec2 c=p*uView.xy+uView.zw; return vec4(c.x,-c.y,0.,1.); }
 const HAND = `uniform vec3 uHand[4]; uniform float uHandR;
 float press(vec2 p){ float s=0.; for(int i=0;i<4;i++){ vec2 d=(p-uHand[i].xy)/uHandR; s+=uHand[i].z*exp(-dot(d,d)*1.3);} return min(s,1.); }
 `;
+const FADE = `uniform float uFade; // 사진 전체 보기일 때 위아래·양옆 가장자리를 배경에 녹인다
+float fade(vec2 p){ vec2 e=min(p,uSize-p); return mix(1.,smoothstep(0.,60.,min(e.x,e.y)),uFade); }
+`;
 const PHOTO_VS = WARP + `in vec2 aP; out vec2 vP; void main(){ vP=aP*uSize; gl_Position=place(warp(vP)); }`;
 const PHOTO_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uPhoto,uField; uniform vec2 uSize; uniform vec4 uEye[2]; uniform vec4 uEyeB[2]; // B: 기울기, 감김, 동공 xy
 uniform vec2 uGaze; uniform float uDilate;
-${HAND}
+${HAND}${FADE}
 in vec2 vP; out vec4 o;
 vec2 rot(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(c*p.x-s*p.y,s*p.x+c*p.y); }
 void main(){
@@ -62,7 +65,7 @@ void main(){
   }
   vec3 c=textureGrad(uPhoto,p/uSize,dFdx(vP)/uSize,dFdy(vP)/uSize).rgb*shade;
   float m=min(length(texture(uField,vP/uSize).xy),1.);
-  o=vec4(c*(1.-.07*m)*(1.-.13*press(vP)),1.);
+  float f=fade(vP); o=vec4(c*(1.-.07*m)*(1.-.13*press(vP))*f,f);
 }`;
 // 털 한 가닥 = 뿌리에서 자라는 가는 띠. 쉴 때의 자리에서 사진을 입혀 두었기 때문에, 휘면 사진 속 털이 그대로 휘어진다.
 const FUR_VS = WARP + `
@@ -88,6 +91,6 @@ void main(){
 }`;
 const FUR_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uPhoto; uniform vec2 uSize; ${HAND}
+uniform sampler2D uPhoto; uniform vec2 uSize; uniform float uPx; ${HAND}${FADE}
 in vec2 vUV; in vec4 vS; out vec4 o;
-void main(){ float a=vS.y*(1.-vS.z*vS.z)*.95; o=vec4(texture(uPhoto,vUV).rgb*vS.x*(1.-.13*press(vUV*uSize))*a,a); }`;
+void main(){ float a=clamp(vS.y*(1.-vS.z*vS.z)*.95,0.,1.)*fade(vUV*uSize); o=vec4(textureLod(uPhoto,vUV,max(log2(1.28*uPx),0.)).rgb*vS.x*(1.-.13*press(vUV*uSize))*a,a); }`;
