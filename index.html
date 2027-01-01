@@ -169,7 +169,7 @@ const F=[
 const ALL=F.flatMap(f=>f.m),by=n=>ALL.find(p=>p.n==n);
 const pics={},snds={};
 // 처음부터 들어 있는 그림: img/번호.png. 파일이 없으면 기호로 보여 줌
-const art={},ART=[172,25,26,1,2,3,4,5,6,7,8,9],img=n=>pics[n]||art[n];
+const art={},ART=[172,25,26,1,2,3,4,5,6,7,8,9,10,11,12,16,17,18,133,134,135,136],img=n=>pics[n]||art[n];
 const loadArt=()=>Promise.all(ART.map(async n=>{const i=new Image();i.src=`img/${n}.png`;try{await i.decode();art[n]=i.src}catch(e){}})).then(()=>draw());
 
 // 저장소: IndexedDB. 막혀 있으면 화면을 닫을 때까지만 유지
