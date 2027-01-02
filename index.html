@@ -50,6 +50,8 @@ dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-hei
 label.btn{position:relative;cursor:pointer}
 label.btn input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:16px}
 label.btn:focus-within{outline:4px solid #2b1d14}
+#styles{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+select{font:inherit;color:inherit;width:100%;min-height:48px;padding:0 12px;border:2px solid #2b1d14;border-radius:14px;background:#fff}
 input[type=range]{width:100%;height:44px;accent-color:#e8372c}
 #opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-block:auto}
 #opts .card{max-width:none}
@@ -107,9 +109,13 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
 <dialog id="set" aria-label="부모님 설정"><div class="in">
   <div class="top"><h2>부모님 설정</h2><button class="btn" data-close>닫기</button></div>
   <div><h2>목소리</h2>
-    <label for="pitch">목소리 높이 (오른쪽일수록 귀여워요)</label><input type="range" id="pitch" min="0.8" max="2" step="0.1">
-    <label for="rate">말하는 빠르기</label><input type="range" id="rate" min="0.5" max="1.3" step="0.1">
-    <button class="btn" id="test">들어 보기</button> <span id="voiceMsg" role="status"></span></div>
+    <p>누르면 바로 들려줘요. 아이와 함께 골라 보세요.</p>
+    <div id="styles" role="group" aria-label="목소리 느낌"></div>
+    <div id="whoBox" hidden><label for="who">말하는 사람</label><select id="who"></select></div>
+    <label for="pitch">목소리 높이 (가운데쯤이 가장 자연스러워요)</label><input type="range" id="pitch" min="0.6" max="1.6" step="0.05">
+    <label for="rate">말하는 빠르기</label><input type="range" id="rate" min="0.5" max="1.3" step="0.05">
+    <button class="btn" id="test">들어 보기</button> <span id="voiceMsg" role="status"></span>
+    <p>아이폰과 아이패드는 설정 앱의 손쉬운 사용에서 음성 메뉴를 찾아 한국어 음성을 더 받을 수 있어요. 받은 음성이 위 목록에 안 나오는 기기도 있어요.</p></div>
   <div><h2>그림 그리기</h2>
     <p>카드를 열고 “내가 그리기”를 누르면 아이가 손가락으로 그린 그림이 카드에 들어가요. 그림이 있는 카드를 이어 그리거나 지우려면 아래 꾸미기를 켜 주세요.</p></div>
   <div><h2>사진 한꺼번에 넣기</h2>
@@ -238,18 +244,27 @@ const load=async()=>{try{const r=indexedDB.open('name-cards',1);r.onupgradeneede
   k.forEach((key,i)=>{(key[0]=='p'?pics:snds)[key.slice(1)]=URL.createObjectURL(v[i])});draw()}catch(e){}};
 
 // 소리
-const opt={pitch:1.7,rate:.9};
-try{Object.assign(opt,JSON.parse(localStorage.getItem('voice')||'{}'))}catch(e){}
+// 음높이를 많이 올리면 소리가 일그러지므로 자연스러운 범위만 사용
+const STYLES={'편안한 목소리':[1,.9],'밝은 목소리':[1.15,.95],'귀여운 목소리':[1.3,.95],'포근한 목소리':[.9,.85],'천천히 또박또박':[1,.7]};
+const opt={pitch:1,rate:.9,who:''};
+try{Object.assign(opt,JSON.parse(localStorage.getItem('voice2')||'{}'))}catch(e){}
 const synth=window.speechSynthesis;let run=0,audio=null,ctx=null,keep=null;
-const voice=()=>{const v=synth?synth.getVoices().filter(v=>/^ko/i.test(v.lang)):[];return v.find(v=>/yuna|유나|sunhi|google|female/i.test(v.name))||v[0]};
-if(synth){synth.getVoices();synth.onvoiceschanged=()=>synth.getVoices()}
+// 한국어 음성을 자연스러운 순서로: 고품질, 일반, 기계음 느낌이 강한 음성
+const ROBOT=/eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|에디|플로|할머니|할아버지|리드|로코|샌디|셸리|espeak/i;
+const grade=v=>/premium|enhanced|natural|neural|고품질|향상|프리미엄/i.test(v.name+v.voiceURI)?0:ROBOT.test(v.name)||/eloquence/i.test(v.voiceURI)?3:/yuna|유나|sunhi|google/i.test(v.name)?1:2;
+const voices=()=>synth?synth.getVoices().filter(v=>/^ko/i.test(v.lang)).sort((a,b)=>grade(a)-grade(b)):[];
+const voice=()=>{const v=voices();return v.find(v=>v.voiceURI==opt.who)||v[0]};
 const ding=(notes)=>{try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();notes.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.09;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.2)})}catch(e){}};
 const speak=text=>new Promise(ok=>{if(!synth)return ok();const u=keep=new SpeechSynthesisUtterance(text),v=voice();u.lang='ko-KR';if(v)u.voice=v;u.pitch=opt.pitch;u.rate=opt.rate;u.onend=u.onerror=ok;synth.speak(u)});
 const clip=url=>new Promise(ok=>{audio=new Audio(url);audio.onended=()=>ok(true);audio.onerror=()=>ok(false);audio.play().catch(()=>ok(false))});
 const hush=()=>{run++;if(audio)audio.pause();if(synth)synth.cancel()};
 // 카드 객체는 이름(넣은 소리가 있으면 그 소리), 문자열은 음성 합성으로 이어서 말하기
+const read=p=>p.name.replace('♀',' 암컷').replace('♂',' 수컷');
+const yeyo=s=>s+((s.charCodeAt(s.length-1)-44032)%28?'이에요':'예요');
 const talk=async(...parts)=>{hush();const me=run;for(const p of parts){if(me!=run)return;
-  if(p.name){if(!(snds[p.n]&&await clip(snds[p.n]))&&me==run)await speak(p.name.replace('♀',' 암컷').replace('♂',' 수컷'))}else await speak(p)}};
+  if(p.name){if(!(snds[p.n]&&await clip(snds[p.n]))&&me==run)await speak(read(p))}else await speak(p)}};
+// 이름 소리를 따로 넣지 않았으면 한 문장으로 이어 읽어야 억양이 자연스러움
+const line=(text,p,...split)=>snds[p.n]?talk(...split):talk(text);
 
 // 화면
 const pic=p=>`<span class="pic${img(p.n)?' has':''}" style="--c:${T[p.t][0]};--s:${p.s}">${img(p.n)?`<img src="${img(p.n)}" alt="">`:`<svg viewBox="0 0 100 100" fill="#2b1d14" aria-hidden="true">${T[p.t][1]}</svg>`}</span>`;
@@ -295,7 +310,7 @@ $('keep').onclick=async()=>{if(!past.length){$('drawMsg').textContent='먼저 �
 // 퀴즈
 let q,opts,good=0,done=false;
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const askIt=()=>talk(q,'어디 있을까?');
+const askIt=()=>line(`${read(q)}, 어디 있을까?`,q,q,'어디 있을까?');
 const ask=()=>{const have=ALL.filter(p=>img(p.n)),photo=have.length>=3,last=q;
   opts=mix((photo?have:ALL).filter(p=>p!=last)).slice(0,3);if(opts.length<3)opts.push(last);
   q=opts[0];opts=mix(opts);done=false;
@@ -305,15 +320,24 @@ const ask=()=>{const have=ALL.filter(p=>img(p.n)),photo=have.length>=3,last=q;
 $('goQuiz').onclick=()=>{good=0;$('quiz').showModal();ask()};
 $('again').onclick=()=>askIt();$('skip').onclick=ask;
 $('opts').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||done)return;const p=by(b.dataset.n);pop(b);
-  if(p==q){done=true;good++;$('score').textContent=`맞힌 개수 ${good}`;$('ask').textContent=`딩동댕! ${p.name}!`;$('opts').querySelectorAll('.card').forEach(c=>c.classList.toggle('no',c!=b));ding([523,659,784,1047]);talk('딩동댕!',p)}
-  else{b.classList.add('no');$('ask').textContent=`이건 ${p.name}! 다시 찾아볼까?`;ding([330,262]);talk('이건',p,'다시 찾아볼까?')}};
+  if(p==q){done=true;good++;$('score').textContent=`맞힌 개수 ${good}`;$('ask').textContent=`딩동댕! ${p.name}!`;$('opts').querySelectorAll('.card').forEach(c=>c.classList.toggle('no',c!=b));ding([523,659,784,1047]);line(`딩동댕! ${yeyo(read(p))}!`,p,'딩동댕!',p)}
+  else{b.classList.add('no');$('ask').textContent=`이 친구는 ${yeyo(read(p))}. 다시 찾아볼까?`;ding([330,262]);line(`이 친구는 ${yeyo(read(p))}. 다시 찾아볼까?`,p,'이 친구는',p,'다시 찾아볼까?')}};
 
 // 부모님 설정
 const shrink=async f=>{const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,700/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,i.naturalWidth*k);c.height=Math.max(1,i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/webp',.86));if(!b)throw Error('encode');return b}finally{URL.revokeObjectURL(u)}};
 const saved=ok=>ok?'저장했어요.':'넣었지만 이 브라우저에는 저장되지 않아요. 창을 닫으면 사라져요.';
-$('goSet').onclick=()=>$('set').showModal();
-for(const k of['pitch','rate']){$(k).value=opt[k];$(k).oninput=()=>{opt[k]=+$(k).value;try{localStorage.setItem('voice',JSON.stringify(opt))}catch(e){}}}
-$('test').onclick=()=>{$('voiceMsg').textContent=voice()?'':'한국어 음성을 찾지 못했어요. 소리가 안 나면 기기 설정에서 한국어 음성을 받거나 Safari, Chrome으로 열어 주세요.';talk('안녕! 나는 피카츄를 좋아해!')};
+$('goSet').onclick=()=>{drawVoice();$('set').showModal()};
+const keepVoice=()=>{try{localStorage.setItem('voice2',JSON.stringify(opt))}catch(e){}};
+const drawVoice=()=>{$('styles').innerHTML=Object.entries(STYLES).map(([n,[p,r]])=>`<button class="btn" data-v="${n}" aria-pressed="${p==opt.pitch&&r==opt.rate}">${n}</button>`).join('');
+  for(const k of['pitch','rate'])$(k).value=opt[k];
+  const v=voices();$('whoBox').hidden=v.length<2;$('who').replaceChildren(...v.map(x=>new Option(x.name.replace(/\s*\(?(한국어|Korean|고품질|향상|프리미엄|Premium|Enhanced).*$/i,'')+[' (고품질)','','',' (기계음 느낌)'][grade(x)],x.voiceURI,false,x==voice())))};
+const sample=()=>talk('안녕! 나는 피카츄예요. 우리 같이 놀자!');
+$('styles').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;[opt.pitch,opt.rate]=STYLES[b.dataset.v];keepVoice();drawVoice();$('styles').querySelector('[aria-pressed=true]').focus();$('test').click()};
+for(const k of['pitch','rate'])$(k).oninput=()=>{opt[k]=+$(k).value;keepVoice();$('styles').querySelectorAll('.btn').forEach(b=>b.setAttribute('aria-pressed',STYLES[b.dataset.v][0]==opt.pitch&&STYLES[b.dataset.v][1]==opt.rate))};
+$('who').onchange=()=>{opt.who=$('who').value;keepVoice();$('test').click()};
+if(synth){synth.getVoices();synth.onvoiceschanged=drawVoice}
+drawVoice();
+$('test').onclick=()=>{$('voiceMsg').textContent=voice()?'':'한국어 음성을 찾지 못했어요. 소리가 안 나면 기기 설정에서 한국어 음성을 받거나 Safari, Chrome으로 열어 주세요.';sample()};
 $('mode').onclick=()=>{editing=!editing;$('mode').setAttribute('aria-pressed',editing);$('mode').textContent=editing?'꾸미기 끄기':'꾸미기 켜기'};
 $('onePic').onchange=async e=>{const f=e.target.files[0],p=cur;e.target.value='';if(!f)return;try{const ok=await put(pics,'p',p.n,await shrink(f));draw();show();$('editMsg').textContent=saved(ok)}catch(x){$('editMsg').textContent='이 사진은 열 수 없어요. JPG나 PNG로 골라 주세요.'}};
 $('oneSnd').onchange=async e=>{const f=e.target.files[0],p=cur;e.target.value='';if(!f)return;const ok=await put(snds,'s',p.n,f);show();$('editMsg').textContent=saved(ok);tell()};
