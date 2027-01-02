@@ -258,7 +258,7 @@ const voice=()=>{const v=voices();return v.find(v=>v.voiceURI==opt.who)||v[0]};
 const ding=(notes)=>{try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();notes.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.09;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.2)})}catch(e){}};
 const speak=text=>new Promise(ok=>{if(!synth)return ok();const u=keep=new SpeechSynthesisUtterance(text),v=voice();u.lang='ko-KR';if(v)u.voice=v;u.pitch=opt.pitch;u.rate=opt.rate;u.onend=u.onerror=ok;synth.speak(u)});
 const player=new Audio();
-const clip=url=>new Promise(ok=>{audio=player;audio.onended=()=>ok(true);audio.onerror=()=>ok(false);audio.src=url;audio.playbackRate=opt.rate/.9;audio.play().catch(()=>ok(false))});
+const clip=url=>new Promise(ok=>{audio=player;audio.onended=()=>ok(true);audio.onerror=()=>ok(false);audio.src=url;audio.preservesPitch=audio.webkitPreservesPitch=true;audio.defaultPlaybackRate=audio.playbackRate=opt.rate/1.05;audio.play().catch(()=>ok(false))});
 const packs={},made={};
 const fetchPack=c=>packs[c]=packs[c]||new Promise(ok=>{if(!c)return ok();const s=document.createElement('script');s.src=`voice/${c}.js?v=${VOX}`;s.onload=()=>ok(true);s.onerror=()=>{delete packs[c];ok(false)};document.head.append(s)});
 const sound=(key,i)=>{const v=(window.VOICES||{})[opt.cast]?.[key],b=Array.isArray(v)?v[i]:v,id=[opt.cast,key,i].join();

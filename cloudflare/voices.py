@@ -50,7 +50,7 @@ def main(asr_dir, out, name):
         e = lameenc.Encoder(); e.set_bit_rate(40); e.set_in_sample_rate(SR); e.set_out_sample_rate(24000); e.set_channels(1); e.set_quality(2); e.silence()
         return base64.b64encode(bytes(e.encode((w*32767).astype('<i2').tobytes()) + e.flush())).decode(), round(s, 2), h
     path = f'{out}/{name}.js'; pack, log = {}, []
-    if os.path.exists(path): pack = json.loads(open(path).read().split('=', 1)[1].rstrip(';\n'))
+    if os.path.exists(path): pack = json.loads(open(path).read().split('=', 2)[2].rstrip(';\n'))
     t0 = time.time()
     for n, s in {**names(), **PHRASES}.items():
         if n in pack: continue
