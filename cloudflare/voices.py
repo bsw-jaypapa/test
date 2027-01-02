@@ -1,5 +1,5 @@
 """이름 소리 만들기: Supertonic 3(공개 음성 AI)로 이름과 문장을 만들고, 음성 인식으로 발음을 확인해 가장 또렷한 것을 고른다.
-사용법: python voices.py <SenseVoice 폴더> <결과 폴더> <목소리> [새 이름만 추가할 때도 같은 명령]
+사용법: python voices.py <SenseVoice 폴더> <결과 폴더> <목소리> [말 빠르기]. 이미 있는 이름은 건너뛰므로 새 이름만 추가됨
 필요: pip install supertonic sherpa-onnx lameenc numpy"""
 import base64, difflib, json, os, re, sys, time, unicodedata
 import numpy as np
@@ -27,10 +27,10 @@ def trim(w):
     w = w[max(0, (k[0]-3)*n):(k[-1]+9)*n].copy(); f = SR // 125
     w[:f] *= np.linspace(0, 1, f); w[-3*f:] *= np.linspace(1, 0, 3*f); return w
 
-def main(asr_dir, out, name):
+def main(asr_dir, out, name, slow=None):
     import lameenc, sherpa_onnx
     from supertonic import TTS
-    base, k, speed = SETS[name]
+    base, k, speed = SETS[name]; speed = float(slow or speed)
     tts = TTS(model='supertonic-3', auto_download=True, intra_op_num_threads=1); style = tts.get_voice_style(base)
     rec = sherpa_onnx.OfflineRecognizer.from_sense_voice(model=asr_dir+'/model.onnx', tokens=asr_dir+'/tokens.txt', num_threads=1, language='ko')
     def hear(w):
@@ -61,4 +61,4 @@ def main(asr_dir, out, name):
     open(path, 'w').write(f'(window.VOICES=window.VOICES||{{}}).{name}=' + json.dumps(pack, separators=(',', ':')) + ';\n')
     log.sort(key=lambda x: x[0]); json.dump(log, open(f'{out}/{name}.log', 'w'), ensure_ascii=False)
     print(name, len(pack), f'{os.path.getsize(path)>>10}KiB', f'{time.time()-t0:.0f}s 평균 {np.mean([x[0] for x in log]):.3f}', '낮은 것:', log[:14], flush=True)
-if __name__ == '__main__': main(*sys.argv[1:4])
+if __name__ == '__main__': main(*sys.argv[1:5])
