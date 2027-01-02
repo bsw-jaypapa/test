@@ -130,7 +130,7 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
       <label for="pitch">목소리 높이 (가운데쯤이 가장 자연스러워요)</label><input type="range" id="pitch" min="0.6" max="1.6" step="0.05">
       <div id="whoBox" hidden><label for="who">말하는 사람</label><select id="who"></select></div></div>
     <p><button class="btn" id="test">들어 보기</button> <span id="voiceMsg" role="status"></span></p>
-    <p>기기 목소리를 뺀 나머지는 인공지능이 만든 목소리예요(선생님은 Qwen3-TTS, 그 밖에는 Supertonic). 실제 사람이나 애니메이션 성우의 목소리가 아니에요.</p></div>
+    <p>기기 목소리를 뺀 나머지는 인공지능이 만든 목소리예요(선생님과 당돌한 남자아이는 Qwen3-TTS, 그 밖에는 Supertonic). 실제 사람이나 애니메이션 성우의 목소리가 아니에요.</p></div>
   <div><h2>그림 그리기</h2>
     <p>카드를 열고 “내가 그리기”를 누르면 아이가 손가락으로 그린 그림이 카드에 들어가요. 그림이 있는 카드를 이어 그리거나 지우려면 아래 꾸미기를 켜 주세요.</p></div>
   <div><h2>사진 한꺼번에 넣기</h2>
@@ -264,7 +264,7 @@ const load=async()=>{try{const r=indexedDB.open('name-cards',1);r.onupgradeneede
 
 // 소리
 // 목소리 묶음(voice/이름.js)은 cloudflare/voices.py로 만든 소리 파일. 없거나 못 불러오면 기기 목소리로 읽음
-const CAST={teacher:'선생님 (추천)',girl:'여자아이',boy:'남자아이',baby:'아기',sis:'언니·누나',bro:'오빠·형',squirrel:'다람쥐',bear:'곰 아저씨','':'기기 목소리'},VOX='0';
+const CAST={teacher:'선생님 (추천)',hero:'당돌한 남자아이',girl:'여자아이',boy:'남자아이',baby:'아기',sis:'언니·누나',bro:'오빠·형',squirrel:'다람쥐',bear:'곰 아저씨','':'기기 목소리'},VOX='0';
 // 빠르기 1.05가 녹음한 그대로. 늘이거나 줄이면 소리가 거칠어진다
 const opt={pitch:1,rate:1.05,who:'',cast:'teacher'};
 try{Object.assign(opt,JSON.parse(localStorage.getItem('voice3')||'{}'))}catch(e){}
@@ -275,17 +275,40 @@ const grade=v=>/premium|enhanced|natural|neural|고품질|향상|프리미엄/i.
 const voices=()=>synth?synth.getVoices().filter(v=>/^ko/i.test(v.lang)).sort((a,b)=>grade(a)-grade(b)):[];
 const voice=()=>{const v=voices();return v.find(v=>v.voiceURI==opt.who)||v[0]};
 const ding=(notes)=>{try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();notes.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.09;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.2)})}catch(e){}};
+// 박수: 여러 사람이 저마다 다른 박자로 치는 짧은 '짝' 소리를 겹쳐 만든다
+let claps;
+function clap() {
+  try {
+    ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();const ac=ctx;
+    if (!claps) {
+      const r = ac.sampleRate, len = 2.4, d = (claps = ac.createBuffer(2, r * len, r)).getChannelData(0), e = claps.getChannelData(1);
+      for (let p = 0; p < 9; p++) {
+        const f = 850 + Math.random() * 1100, beat = .19 + Math.random() * .07, side = .25 + Math.random() * .5, loud = .5 + Math.random() * .5;
+        for (let at = Math.random() * .16; at < len - .25; at += beat * (.92 + Math.random() * .16)) {
+          const w = 2 * Math.PI * f * (.94 + Math.random() * .12) / r, q = .93, c = 2 * q * Math.cos(w), v = loud * (.7 + Math.random() * .3) * Math.min(1, (len - .25 - at) / .9);
+          for (let i = 0, y1 = 0, y2 = 0, o = at * r | 0; i < r * .07; i++) {
+            const t = i / r, n = (Math.random() * 2 - 1) * (Math.exp(-t / .004) + .12 * Math.exp(-t / .018)), y = n + c * y1 - q * q * y2;
+            y2 = y1; y1 = y; const z = (y * .35 + n * .5) * v; d[o + i] += z * (1 - side); e[o + i] += z * side;
+          }
+        }
+      }
+      let top = 0; for (const x of [d, e]) for (const y of x) top = Math.max(top, Math.abs(y));
+      for (const x of [d, e]) for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] / top * 2.2);
+    }
+    const b = ac.createBufferSource(), g = ac.createGain(); b.buffer = claps; g.gain.value = .32; b.connect(g).connect(ac.destination); b.start(ac.currentTime + .15);
+  } catch {}
+}
 const speak=text=>new Promise(ok=>{if(!synth)return ok();const u=keep=new SpeechSynthesisUtterance(text),v=voice();u.lang='ko-KR';if(v)u.voice=v;u.pitch=opt.pitch;u.rate=opt.rate*.86;u.onend=u.onerror=ok;synth.speak(u)});
 const player=new Audio();
 const clip=url=>new Promise(ok=>{audio=player;audio.onended=()=>ok(true);audio.onerror=()=>ok(false);audio.src=url;audio.preservesPitch=audio.webkitPreservesPitch=true;audio.defaultPlaybackRate=audio.playbackRate=opt.rate/1.05;audio.play().catch(()=>ok(false))});
 const packs={},made={};
-const fetchPack=c=>packs[c]=packs[c]||new Promise(ok=>{if(!c)return ok();const s=document.createElement('script');s.src=`voice/${c}.js?v=${VOX}`;s.onload=()=>ok(true);s.onerror=()=>{delete packs[c];ok(false)};document.head.append(s)});
+const fetchPack=c=>packs[c]=packs[c]||new Promise(ok=>{if(!c)return ok();const s=document.createElement('script');s.src=`voice/${c}.js?v=${VOX}-2`;s.onload=()=>ok(true);s.onerror=()=>{delete packs[c];ok(false)};document.head.append(s)});
 const sound=(key,i)=>{const v=(window.VOICES||{})[opt.cast]?.[key],b=Array.isArray(v)?v[i=i??Math.floor(Math.random()*v.length)]:v,id=[opt.cast,key,i].join();
   return b&&(made[id]=made[id]||URL.createObjectURL(new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],{type:'audio/mpeg'})))};
 const hush=()=>{run++;if(audio)audio.pause();if(synth)synth.cancel()};
 const read=p=>p.name.replace('♀',' 암컷').replace('♂',' 수컷');
 const yeyo=s=>s+((s.charCodeAt(s.length-1)-44032)%28?'이에요':'예요');
-const SAY={where:'어디 있을까?',again:'다시 찾아볼까?',ding:'딩동댕!',hi:'안녕! 우리 같이 놀자!'};
+const SAY={where:'어디 있을까?',again:'다시 찾아볼까?',ding:'정답이야!',hi:'안녕! 우리 같이 놀자!'};
 // 종류마다 차례대로 말하기. 0은 이름, 1은 "이 친구는 ~예요." 문장
 const TALK={card:[0],ask:[0,'where'],right:['ding',0],wrong:[1,'again'],hi:['hi']};
 const say=async(kind,p)=>{hush();const me=run,own=p&&snds[p.n];
@@ -295,7 +318,8 @@ const say=async(kind,p)=>{hush();const me=run,own=p&&snds[p.n];
   const whole=kind=='ask'&&!own&&sound(p.n,2);if(whole&&await clip(whole)||me!=run)return;
   // 만들어 둔 소리가 없으면 한 문장으로 이어 읽어야 억양이 자연스러움
   if(!TALK[kind].some(url))return speak(TALK[kind].map(text).join(' '));
-  for(const x of TALK[kind]){if(me!=run)return;const u=url(x);if(!(u&&await clip(u))&&me==run)await speak(text(x))}};
+  // 예전 목소리는 '딩동댕'을 말로 녹음해 둔 것이라 건너뛰고 멜로디만 들려준다
+  for(const x of TALK[kind]){if(me!=run)return;if(x=='ding'&&typeof(window.VOICES||{})[opt.cast]?.ding=='string')continue;const u=url(x);if(!(u&&await clip(u))&&me==run)await speak(text(x))}};
 
 // 화면
 const pic=p=>`<span class="pic${img(p.n)?' has':''}" style="--c:${T[p.t][0]};--s:${p.s}">${img(p.n)?`<img src="${img(p.n)}" alt="">`:`<svg viewBox="0 0 100 100" fill="#2b1d14" aria-hidden="true">${T[p.t][1]}</svg>`}</span>`;
@@ -352,7 +376,7 @@ const ask=()=>{const have=ALL.filter(p=>img(p.n)),photo=have.length>=3,last=q;
 $('goQuiz').onclick=()=>{good=0;$('quiz').showModal();ask()};
 $('again').onclick=()=>askIt();$('skip').onclick=ask;
 $('opts').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||done)return;const p=by(b.dataset.n);pop(b);
-  if(p==q){done=true;good++;$('score').textContent=`맞힌 개수 ${good}`;$('ask').textContent=`딩동댕! ${p.name}!`;$('opts').querySelectorAll('.card').forEach(c=>{c.classList.toggle('no',c!=b);c.classList.toggle('yes',c==b)});ding([523,659,784,1047]);setTimeout(()=>q==p&&done&&$('quiz').open&&say('right',p),380)}
+  if(p==q){done=true;good++;$('score').textContent=`맞힌 개수 ${good}`;$('ask').textContent=`정답! ${p.name}!`;$('opts').querySelectorAll('.card').forEach(c=>{c.classList.toggle('no',c!=b);c.classList.toggle('yes',c==b)});ding([523,659,784,1047]);if(good%3==1)clap();setTimeout(()=>q==p&&done&&$('quiz').open&&say('right',p),380)}
   else{b.classList.add('no');$('ask').textContent=`이 친구는 ${yeyo(read(p))}. 다시 찾아볼까?`;ding([330,262]);say('wrong',p)}};
 
 // 부모님 설정
