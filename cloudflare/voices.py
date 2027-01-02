@@ -9,11 +9,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SR = 44100
 SETS = {'baby': ('F2', 1.22, .95), 'girl': ('F2', 1, .95), 'boy': ('M1', 1.2, .95), 'sis': ('F1', 1, .95),
         'bro': ('M4', 1, .95), 'squirrel': ('F4', 1.38, .98), 'bear': ('M2', .84, .95)}
 PHRASES = {'where': '어디 있을까?', 'again': '다시 찾아볼까?', 'ding': '딩동댕!', 'hi': '안녕! 우리 같이 놀자!'}
-NEXT = '90 셀러,91 파르셀,100 찌리리공,101 붐볼,114 덩쿠리,137 폴리곤'  # 곧 넣을 카드
 
 def names():
     t = open(HERE + '/../index.html', encoding='utf8').read(); o = {}
-    for f in re.findall(r"\['[가-힣]+','(\d[^']*)'", t) + [NEXT]:
+    for f in re.findall(r"\['[가-힣]+','(\d[^']*)'", t):
         for x in f.split(','):
             n, s = x.split(' ', 1); o[n] = s.replace('♀', ' 암컷').replace('♂', ' 수컷')
     return o
