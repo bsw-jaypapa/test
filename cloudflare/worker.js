@@ -1,7 +1,7 @@
 // 비밀번호를 한 번 맞히면 그 기기에서 계속 열리는 가족용 도감 서버
 import html from './build/index.html';
 import icon from './build/icon.png';
-import { pics } from './build/pics.js';
+import { pics, voices } from './build/pics.js';
 
 const enc = new TextEncoder(), COOKIE = '__Host-dogam', YEAR = 31536000;
 const manifest = JSON.stringify({ name: '톡톡 이름 도감', short_name: '이름 도감', start_url: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#ffd84a', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] });
@@ -42,6 +42,8 @@ export default {
     if (p === '/' || p === '/index.html') return reply(html, 'text/html; charset=utf-8', { 'cache-control': 'private, no-cache' });
     const n = p.match(/^\/img\/(\d+)\.webp$/)?.[1];
     if (n && pics[n]) return reply(pics[n], 'image/webp', { 'cache-control': 'private, max-age=604800' });
+    const v = p.match(/^\/voice\/([a-z]+)\.js$/)?.[1];
+    if (v && voices[v]) return reply(voices[v], 'text/javascript; charset=utf-8', { 'cache-control': 'private, max-age=31536000' });
     return reply('없는 페이지예요.', 'text/plain; charset=utf-8', {}, 404);
   },
 };

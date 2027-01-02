@@ -3,3 +3,4 @@ cloudflare/build/
 cloudflare/.wrangler/
 .dev.vars
 node_modules/
+voice/
