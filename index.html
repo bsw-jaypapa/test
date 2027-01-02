@@ -78,6 +78,16 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
 #pad{display:block;width:min(100%,56vh);margin:auto;aspect-ratio:1;background:#fff;border:4px solid var(--k);border-radius:24px;touch-action:none;cursor:crosshair}
 #inks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 #inks button{height:46px;padding:0;font-size:15px;white-space:nowrap;border-radius:14px;border:3px solid var(--k);box-shadow:inset 0 3px 0 #ffffff73}
+.swipe{position:fixed;z-index:99;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;pointer-events:none;background:#fff;border:4px solid var(--k)}.swipe svg{width:32px;height:32px;fill:currentColor}.swipe.ok{background:#ffdc2e}
+html,body{overscroll-behavior-x:none}
+#find{padding:14px max(4vw,16px) 0;display:grid;gap:10px}#types[hidden]+#list{padding-top:16px}
+.box{position:relative;display:block}.box>svg{position:absolute;left:16px;top:50%;width:24px;height:24px;translate:0 -50%;fill:none;stroke:currentColor;stroke-width:3.500;stroke-linecap:round}
+#word{width:100%;height:58px;padding:0 60px 2px 52px;border:3px solid var(--k);border-radius:20px;background:#fff;box-shadow:inset 0 3px 0 #0000000f;font-size:19px;font-weight:700;appearance:none;-webkit-appearance:none}#word::placeholder{color:#7d6f60}#word::-webkit-search-cancel-button{display:none}
+#clear{position:absolute;right:6px;top:7px;width:44px;height:44px;border-radius:14px;background:none;font-size:22px;font-weight:900}
+#hints{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,16px));padding:0 max(4vw,16px) 2px}#hints button{flex:none;min-height:44px;padding:0 15px;border-radius:14px;background:#ffe08a;border:2px solid #23160e40;font-weight:900;font-size:16px}
+.hits{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(104px,18%),1fr));gap:10px}.hits .card{max-width:230px}.none{background:#fff;border:3px solid var(--k);border-radius:22px;padding:22px 18px;text-align:center;font-size:18px}
+#top{position:fixed;z-index:20;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));min-height:60px;padding:6px 18px 12px 14px;opacity:0;visibility:hidden;translate:0 20px;transition:opacity .2s,translate .2s,visibility .2s}#top.on{opacity:1;visibility:visible;translate:0}
+#set .top{position:sticky;top:0;z-index:5;margin:0 -16px;padding:max(8px,env(safe-area-inset-top)) 16px 8px;background:#fff8e6}
 #inks [aria-pressed=true]{outline:4px solid #fff;outline-offset:-7px;transform:scale(1.07)}
 </style>
 </head>
@@ -86,8 +96,10 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
   <h1>톡톡 이름 도감</h1>
   <div class="row"><button class="btn main" id="goQuiz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18l16-9Z"/></svg>이름 퀴즈</button><button class="btn" id="goSet">부모님 설정</button></div>
 </header>
+<div id="find"><label class="box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.500 15.500 6 6"/></svg><input id="word" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="노란 고양이, 하늘을 나는…" aria-label="포켓몬 찾기"><button id="clear" aria-label="지우기" hidden>✕</button></label><div id="hints" aria-label="이렇게 찾아보세요"></div></div>
 <nav id="types" aria-label="속성별로 보기"></nav>
 <main id="list"></main>
+<button class="btn" id="top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500 21 12.500l-3.500 3.500-3-3V21h-5v-8l-3 3L3 12.500Z"/></svg>맨 위로</button>
 
 <dialog id="big" aria-label="크게 보기"><div class="in">
   <div class="top"><span id="info"></span><button class="btn" data-close>닫기</button></div>
@@ -122,6 +134,7 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
 
 <dialog id="set" aria-label="부모님 설정"><div class="in">
   <div class="top"><h2>부모님 설정</h2><button class="btn" data-close>닫기</button></div>
+  <p>화면을 오른쪽으로 밀면 뒤로, 왼쪽으로 밀면 앞으로 가요.</p>
   <div><h2>목소리</h2>
     <p>누르면 바로 들려줘요. 아이와 함께 골라 보세요.</p>
     <div id="styles" role="group" aria-label="목소리 고르기"></div>
@@ -143,6 +156,56 @@ input[type=range]{width:100%;height:44px;accent-color:#e8372c}
   <p>사진과 소리는 이 기기의 브라우저에만 저장돼요. 브라우저 기록을 지우면 함께 사라지니 원본은 따로 보관해 주세요.</p>
 </div></dialog>
 
+<script>
+// 뒤로 가기: 화면을 오른쪽으로 밀면 뒤로, 왼쪽으로 밀면 앞으로 간다.
+// 브라우저 방문 기록을 쓰므로 휴대폰에 원래 있는 뒤로 가기 동작이나 버튼도 똑같이 통한다.
+const Nav = (() => {
+  let at = 0, top = 0, popped = 0, render = () => {};
+  const set = (how, s) => { try { history[how]({ ...s, i: at }, ''); } catch {} };
+  const N = {
+    get at() { return at; },
+    get now() { return history.state || {}; },
+    start(s, fn) { at = top = 0; render = fn; set('replaceState', s); },
+    push(s) { top = ++at; set('pushState', s); },
+    swap(s) { set('replaceState', s); },
+    back(n = 1) { if (at) history.go(-Math.min(n, at)); },
+    forward() { if (at < top) history.forward(); },
+  };
+  addEventListener('popstate', e => { const s = e.state || {}, was = at; at = s.i || 0; top = Math.max(top, at); popped = Date.now(); render(s, at - was); });
+
+  // 손가락으로 밀기
+  const chip = document.createElement('i'); chip.className = 'swipe'; chip.setAttribute('aria-hidden', 'true');
+  chip.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15.500 3.200 19 6.700 13.700 12l5.300 5.300-3.500 3.500L6.700 12Z"/></svg>';
+  let p = null;
+  const off = () => { p = null; chip.remove(); };
+  // 글 입력, 그림판, 조절 막대, 옆으로 넘기는 목록 위에서는 밀기를 쓰지 않는다
+  const busy = el => { for (; el && el !== document.body; el = el.parentElement) if (/^(INPUT|SELECT|TEXTAREA|CANVAS)$/.test(el.tagName) && !el.classList.contains('power') || el.scrollWidth > el.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(el).overflowX) && el.tagName !== 'DIALOG') return true; return false; };
+  addEventListener('touchstart', e => {
+    const t = e.touches[0]; off();
+    if (e.touches.length > 1 || (window.visualViewport?.scale || 1) > 1.05 || busy(e.target)) return;
+    p = { x: t.clientX, y: t.clientY, t: Date.now(), edge: t.clientX < 30 || t.clientX > innerWidth - 30 };
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!p) return;
+    const t = e.touches[0], dx = t.clientX - p.x, dy = t.clientY - p.y;
+    if (!p.on) { if (Math.hypot(dx, dy) < 14) return; if (Math.abs(dx) < Math.abs(dy) * 1.5) return off(); p.on = true; }
+    const dir = dx > 0 ? -1 : 1; p.dir = (dir < 0 ? at > 0 : at < top) ? dir : 0; p.ok = p.dir && Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.5;
+    if (!p.dir) return chip.remove();
+    const box = [...document.querySelectorAll('dialog[open]')].pop() || document.body; if (chip.parentNode !== box) box.append(chip);
+    const k = Math.min(1, Math.abs(dx) / 75);
+    chip.className = `swipe${p.ok ? ' ok' : ''}`; chip.style.cssText = `top:${p.y - 32}px;${dir < 0 ? 'left' : 'right'}:${-64 + 80 * k}px;${dir > 0 ? 'scale:-1 1;' : ''}opacity:${k}`;
+  }, { passive: true });
+  addEventListener('touchend', () => {
+    if (!p) return;
+    const { ok, dir, t, edge } = p; off(); if (!ok) return;
+    const move = () => dir < 0 ? N.back() : N.forward();
+    // 화면 끝에서 밀면 휴대폰이 먼저 넘겼을 수 있으니, 그랬다면 두 번 넘기지 않는다
+    if (edge) setTimeout(() => popped < t && move(), 350); else move();
+  }, { passive: true });
+  addEventListener('touchcancel', off, { passive: true });
+  return N;
+})();
+</script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -327,19 +390,109 @@ const sym=t=>`<svg viewBox="0 0 100 100" aria-hidden="true">${T[t][1]}</svg>`;
 const card=p=>`<button class="card" data-n="${p.n}">${pic(p)}<b>${p.name}</b></button>`;
 const pop=e=>{e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')};
 let type='전체',cur=by(25),editing=false;
-const shown=()=>F.filter(f=>type=='전체'||f.t==type);
-const draw=()=>{
+const shown=()=>word?[{t:type,m:hits}]:F.filter(f=>type=='전체'||f.t==type);
+const draw=()=>{$('types').hidden=!!word;
   $('types').innerHTML=['전체',...Object.keys(T)].map(t=>`<button class="btn" data-t="${t}" aria-pressed="${t==type}" ${t==type||!T[t]?'':`style="--a:color-mix(in srgb,${T[t][0]} 70%,#fff);--b:${T[t][0]};--d:color-mix(in srgb,${T[t][0]} 68%,#3a1a00)"`}>${T[t]?sym(t):''}${t}</button>`).join('');
+  if(word){$('list').innerHTML=hits.length?`<section style="--c:#ffd98a;grid-column:1/-1"><h2><b>찾은 친구 ${hits.length}</b></h2><div class="hits">${hits.map(card).join('')}</div></section>`:`<p class="none">“${word.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`)}” 친구를 못 찾았어요.<br>이름, 색깔, 닮은 동물로 찾아보세요.</p>`;return}
   $('list').innerHTML=shown().map((f,i)=>`<section class="${i?'':'first'}" style="--c:${T[f.t][0]}"><h2><b>${f.m[0].n==172?'피카츄':f.m[0].name}${f.m[1]?' 가족':''}</b><small>${sym(f.t)}${f.t}</small></h2><div class="line">${f.m.map((p,k)=>(k?`<i class="${f.b&&k>1?'or':''}"></i>`:'')+card(p)).join('')}</div></section>`).join('')};
 const show=()=>{$('big').style.setProperty('--c',T[cur.t][0]);$('info').textContent=`${cur.n%10000}번, ${cur.t}`;$('say').innerHTML=pic(cur)+`<b>${cur.name}</b>`;$('real').href=`https://pokemonkorea.co.kr/pokedex?word=${String(cur.n%10000).padStart(3,'0')}`;$('edit').hidden=!editing;$('goDraw').hidden=!!img(cur.n)&&!editing;$('delPic').hidden=!pics[cur.n];$('delSnd').hidden=!snds[cur.n];$('editMsg').textContent=''};
 const tell=()=>{pop($('say'));ding([660,990]);say('card',cur)};
-const step=d=>{const a=shown().flatMap(f=>f.m);cur=a[(a.indexOf(cur)+d+a.length)%a.length];show();tell()};
+const step=d=>{const a=shown().flatMap(f=>f.m);cur=a[(a.indexOf(cur)+d+a.length)%a.length];show();Nav.swap({p:path(),n:cur.n});tell()};
+// 찾기: 이름, 초성, 번호, 비슷한 이름, 그리고 "노란 고양이"처럼 생김새를 말로 적은 것. 인터넷에 묻지 않고 여기서 바로 찾는다
+// 꼬리표: 찾는 말들 → 도감 번호(메가진화는 +10000)
+const r=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i),ty=(...t)=>ALL.filter(p=>t.includes(p.t)).map(p=>p.n);
+const TAGS=[
+ ['노란 노랑 노랗 누런 금색',[172,25,26,13,14,15,10015,27,28,52,53,54,63,64,65,69,70,71,77,78,81,96,97,103,125,135,145,38,58,113,83]],
+ ['빨간 빨강 빨갛 붉은 불그',[4,5,6,45,46,47,58,59,98,99,100,101,118,119,120,124,126,129,136,146,22,21]],
+ ['주황 오렌지',[4,5,6,26,58,59,77,78,85,118,119,126,136,146,149,148,51]],
+ ['파란 파랑 파랗 푸른 하늘색',[7,8,9,29,30,31,41,42,43,44,54,55,60,61,62,72,73,79,80,114,116,117,130,131,134,138,139,143,144,147,148,230,86,87,90]],
+ ['초록 녹색 연두 풀색',[1,2,3,10,11,69,70,71,102,103,123,114,12]],
+ ['분홍 핑크 연분홍',[35,36,39,40,79,80,199,108,113,122,137,151,102,86,10115]],
+ ['보라 자주',[19,23,24,29,31,32,33,34,41,42,48,49,88,89,90,91,92,93,94,109,110,120,121,132,142,150,12,124,14]],
+ ['갈색 밤색 고동',[16,17,18,20,21,22,37,50,51,56,57,74,75,76,83,84,85,104,105,106,107,115,10115,127,128,133,140,141,67,28]],
+ ['하얀 하양 하얗 흰색 흰 하양',[12,53,55,38,86,87,124,135,78,131,134,104,105,113,122,150]],
+ ['검은 까만 까망 검정 꺼먼',[92,93,94,143,90,91,57,145,135,58]],
+ ['회색 은색 쥐색',[66,67,68,74,75,76,81,82,91,95,111,112,142,150]],
+ ['쥐 생쥐 다람쥐 햄스터',[172,25,26,19,20,27,28]],
+ ['고양이 야옹이 야옹 냥이',[52,53,151,150]],
+ ['강아지 개 멍멍이 멍멍 댕댕이',[58,59,37,133]],
+ ['여우',[37,38,133,134,135,136]],['토끼',[29,30,32,33]],
+ ['거북이 거북 등껍질',[7,8,9,131]],['개구리 올챙이',[1,2,3,60,61,62]],
+ ['도마뱀',[4,5,6]],['공룡',[1,2,3,4,5,6,115,10115,131,142,111,112,104,105,108]],
+ ['용 드래곤',[6,130,147,148,149,116,117,230,142]],['뱀',[23,24,95,147,148,130]],
+ ['새 짹짹',[16,17,18,21,22,83,84,85,144,145,146]],['오리 꽥꽥',[54,55,83]],
+ ['독수리 매',[17,18,21,22,142]],['물고기 금붕어 붕어 생선',[118,119,129]],['해마',[116,117,230]],['불가사리',[120,121]],
+ ['꽃게 게 집게 가재',[98,99,127]],['조개 진주',[90,91]],['문어 오징어 해파리',[72,73]],['물개 바다사자',[86,87]],
+ ['나비 나방',[12,48,49]],['꿀벌 벌 말벌',[13,15,10015]],['애벌레 번데기',[10,11,13,14]],['버섯',[46,47]],['사마귀',[123]],['사슴벌레 장수풍뎅이',[127]],
+ ['말 망아지 조랑말',[77,78]],['소 황소',[128]],['코뿔소',[111,112]],['원숭이',[56,57]],['돼지',[56,57]],['곰',[143]],['캥거루',[115,10115]],['두더지',[50,51,27,28]],['박쥐',[41,42]],
+ ['꽃 장미',[3,2,44,45,69,70,71]],['씨앗 새싹',[1,2,43]],['나무 야자수',[103]],['알 달걀 계란',[102,113,138,139]],['덩굴 넝쿨',[1,2,3,69,70,71,114]],
+ ['로봇 기계 자석 강철 쇠',[81,82,137]],['공 동그란 동글 둥근',[39,40,81,100,101,92,109,113,35,143]],['폭탄 터지는 펑',[100,101,109,110,74,76]],
+ ['화석 옛날',[138,139,140,141,142]],['뼈 해골',[104,105,109]],['숟가락 수저',[64,65]],['칼 검',[123,141]],['파',[83]],['동전 돈',[52]],
+ ['전설',[144,145,146,150,151]],['메가 메가진화',[10115,10015]],['아기 애기 꼬마',[172,1,4,7,104,115,10115,133,147]],
+ ['노래',[39,40,131]],['잠자 잠꾸러기 잠 자는 졸린',[143,63,96,97,39,79]],['사람',[106,107,122,124,66,67,68,97,64,65]],
+ ['귀여운 귀엽 예쁜 예쁘 사랑스러',[172,25,35,36,39,40,133,134,136,151,1,4,7,37,38,52,54,58,86,102,113,104,147,148,131,50,60]],
+ ['무서운 무섭',[6,15,24,34,42,91,92,93,94,110,130,142,150,10015,97]],
+ ['멋진 멋있 강한 센 힘센 짱',[3,6,9,18,34,59,65,68,94,112,127,130,142,144,145,146,149,150,10015,10115,123,135,230]],
+ ['큰 커다란 커다랗 거대 뚱뚱',[95,130,143,149,131,3,9,6,112,103,142]],['작은 작다 조그만 쪼그만',[172,10,13,19,50,151,81,92,133,90]],
+ ['빠른 빨리 달리',[18,20,53,59,77,78,85,101,135,145,128]],['냄새 똥 방귀',[43,44,88,89,109,110]],
+ ['머리여러개 머리많',[84,85,51,82,103]],['머리세개 머리셋 머리가세',[85,51,82,103]],['머리두개 머리둘 머리가두',[84,110]],['주머니',[115,10115]],['혀 메롱',[108,92,94]],['뿔',[13,15,29,30,31,32,33,34,78,86,87,111,112,118,119,127,128,10015,140]],
+ ['꼬리',[4,5,6,172,25,26,37,38,133,134,136,151,150,19,20,24,23,58,59,77,78,95,147,148]],
+ ['날개 나는 날아 날아다니 하늘 비행',[...ty('비행'),6,12,15,10015,41,42,49,123,130,142,144,145,146,149]],
+ ['불 불꽃 화염 뜨거운 뜨겁',ty('불꽃')],['물 바다 수영 헤엄',[...ty('물'),138,139,140,141]],['전기 번개 찌릿 찌릿찌릿 백만볼트',ty('전기')],
+ ['풀 식물 나뭇잎 잎 이파리',[...ty('풀'),46,47]],['얼음 차가운 차갑 추운 눈 겨울',[...ty('얼음'),87,91,131]],['벌레 곤충',ty('벌레')],['노말 평범',ty('노말')],
+ ['땅 흙 모래',[...ty('땅'),31,34,95,74,75,76]],['독 독가스',[...ty('독'),1,2,3,13,14,15,10015,43,44,45,48,49,69,70,71,72,73,92,93,94]],
+ ['고스트 유령 귀신 도깨비',ty('고스트')],['격투 싸우 싸움 주먹 권투 발차기 근육',[...ty('격투'),62]],['바위 돌 돌멩이',[...ty('바위'),111,112]],
+ ['페어리 요정',[...ty('페어리'),39,40,122]],['에스퍼 초능력 마법 마술',[...ty('에스퍼'),79,80,199,121,122,102,103]]
+];
+const VOCAB=new Map(),FILL='포켓몬스터 포켓몬 포켓 몬스터 친구들 친구 타입 속성 색깔 색 찾아줘 찾아 보여줘 보여 알려줘 있는 있어 나오는 나와 생긴 닮은 같은 처럼 애들 누구야 누구 뭐야 어디 전부 모두 모든 달린 가진 다니는 에서 에게 으로 하고 이랑 그리고 에 이 가 은 는 을 를 의 와 과 랑 도 한 인 고 로 좀 애 것 거'.split(' ');
+for(const w of FILL)VOCAB.set(w,0);
+TAGS.forEach(([w,ns])=>{const set=new Set(ns);w.split(' ').forEach(k=>VOCAB.set(k,set))});
+const flat=s=>s.toLowerCase().replace(/♀/g,'암컷').replace(/♂/g,'수컷').replace(/[^0-9a-z가-힣ㄱ-ㅎ]/g,'');
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',cho=s=>s.replace(/[가-힣]/g,c=>CHO[(c.charCodeAt()-44032)/588|0]);
+const jamo=s=>s.normalize('NFD'),gap=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!=b[j-1]));p=q}return p[b.length]};
+const LONG=Math.max(...[...VOCAB.keys()].map(k=>k.length)),NAMES=ALL.map(p=>[flat(p.name),p]);
+function search(text){
+  const q=flat(text.normalize('NFC'));if(!q)return[];
+  const num=q.match(/^(\d+)번?$/);if(num)return ALL.filter(p=>p.n%10000==+num[1]);
+  if(/^[ㄱ-ㅎ]+$/.test(q)){const c=NAMES.map(([n,p])=>[cho(n).indexOf(q),p]).filter(x=>x[0]>=0);return c.sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
+  const out=new Set(),add=l=>l.forEach(p=>out.add(p)),by2=f=>NAMES.filter(([n])=>f(n)).map(x=>x[1]);
+  add(by2(n=>n==q));add(by2(n=>n.startsWith(q)));
+  // 문장 안에 이름이 있으면 그 친구를, 진화를 물으면 가족을 보여 준다
+  const said=NAMES.filter(([n])=>n.length>1&&q.includes(n)).sort((a,b)=>b[0].length-a[0].length),used=said.filter(([n],i)=>!said.slice(0,i).some(([m])=>m.includes(n)));
+  for(const[,p]of used){const f=F.find(f=>f.m.includes(p)).m,i=f.indexOf(p);if(/진화|가족|식구|형제/.test(q))add(f);else if(/다음|커지면|크면|자라면/.test(q))add(f.slice(i+1).length?f.slice(i+1):[p]);else add([p])}
+  // 나머지 말을 왼쪽부터 긴 낱말로 끊어 꼬리표를 찾고, 모두 맞는 친구부터 고른다
+  let rest=text.normalize('NFC').replace(/머리\S*\s*(세\s*개|셋|3\s*개)/,'머리세개').replace(/머리\S*\s*(두\s*개|둘|2\s*개)/,'머리두개');for(const[n]of used)rest=rest.replace(n,' ');
+  const sets=[];
+  for(const w of rest.split(/\s+/).map(flat))for(let i=0,edge=true;i<w.length;){let k=0;for(let n=Math.min(LONG,w.length-i);n>0;n--){const x=w.slice(i,i+n);if(VOCAB.has(x)&&(n>1||edge)){const v=VOCAB.get(x);if(v&&!sets.includes(v))sets.push(v);k=n;break}}edge=!!k;i+=k||1}
+  if(sets.length){const rank=ALL.map(p=>[sets.filter(s=>s.has(p.n)).length,p]),best=Math.max(...rank.map(x=>x[0]));if(best)add(rank.filter(x=>x[0]==best).map(x=>x[1]))}
+  if(q.length>1||!out.size)add(by2(n=>n.includes(q)));
+  // 그래도 없으면 글자가 조금 틀린 것으로 보고 가장 비슷한 이름
+  if(!out.size&&q.length>1){const j=jamo(q),c=NAMES.map(([n,p])=>[gap(j,jamo(n))/Math.max(j.length,jamo(n).length),p]).sort((a,b)=>a[0]-b[0]);add(c.filter(x=>x[0]<=.4&&x[0]<=c[0][0]+.08).slice(0,6).map(x=>x[1]))}
+  return[...out];
+}
+let word='',lastWord='',hits=[];
+const setWord=(w,from)=>{word=w.trim();hits=word?search(word):[];if(!from)$('word').value=w;$('clear').hidden=!w;draw()};
+const look=(w,from)=>{const had=!!word;setWord(w,from);if(word&&!had)Nav.push({p:['find']});else if(!word&&had)Nav.back()};
+$('word').oninput=()=>look($('word').value,1);
+$('word').onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)$('word').blur()};
+$('clear').onclick=e=>{e.preventDefault();look('')};
+$('hints').innerHTML=['노란색','고양이','강아지','새','공룡','물고기','꽃','귀신','로봇','아기','귀여운','무서운','전설'].map(w=>`<button>${w}</button>`).join('');
+$('hints').onclick=e=>{if(e.target.tagName=='BUTTON'){look(e.target.textContent);$('hints').scrollLeft=0}};
+const up=()=>$('top').classList.toggle('on',scrollY>innerHeight*.9);addEventListener('scroll',up,{passive:true});
+$('top').onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 $('types').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const x=$('types').scrollLeft;type=b.dataset.t;draw();$('types').scrollLeft=x}};
-$('list').onclick=e=>{const b=e.target.closest('[data-n]');if(b){cur=by(b.dataset.n);show();$('big').showModal();tell()}};
+$('list').onclick=e=>{const b=e.target.closest('[data-n]');if(b){cur=by(b.dataset.n);show();openUp('big');tell()}};
 $('say').onclick=tell;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('big').addEventListener('keydown',e=>{if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',hush));
+// 창을 열 때마다 방문 기록에 쌓아, 뒤로 가면 닫히고 앞으로 가면 다시 열린다
+const path=()=>Nav.now.p||[];
+const openUp=v=>{Nav.push({p:[...path(),v],n:cur.n});$(v).showModal()};
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{hush();if(path().at(-1)==d.id)Nav.back()}));
+Nav.start({p:[]},s=>{const p=s.p||[];
+  [...document.querySelectorAll('dialog[open]')].reverse().forEach(d=>{if(!p.includes(d.id))d.close()});
+  if(!p.includes('find')&&word){lastWord=word;setWord('')}else if(p.includes('find')&&!word)setWord(lastWord);
+  for(const v of p)if(v!='find'&&!$(v).open){if(v=='big'){cur=by(s.n)||cur;show()}$(v).showModal();if(v==p.at(-1)){if(v=='big')tell();if(v=='quiz')askIt()}}});
 
 // 그리기: 700x700 그림판, 획마다 되돌리기용 화면을 저장
 const g=$('pad').getContext('2d',{willReadFrequently:true}),INK={검정:'#2b1d14',빨강:'#e8372c',주황:'#ff8a3c',노랑:'#ffd21f',연두:'#7ed957',초록:'#1f8f4d',하늘:'#5fb8ff',파랑:'#2456c7',보라:'#8a5bd6',분홍:'#ff8fbd',갈색:'#94582b',지우개:'#ffffff'};
@@ -351,7 +504,7 @@ const spot=e=>{const b=$('pad').getBoundingClientRect();return[(e.clientX-b.left
 const dab=to=>{g.strokeStyle=INK[ink];g.lineWidth=thick;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...at);g.lineTo(...to);g.stroke();at=to};
 $('goDraw').onclick=async()=>{hush();past=[];pen=null;blank();tools();$('drawMsg').textContent='';$('drawName').textContent=`${cur.name} 그리기`;
   if(pics[cur.n])try{const i=new Image();i.src=pics[cur.n];await i.decode();const k=700/Math.max(i.naturalWidth,i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;g.drawImage(i,(700-w)/2,(700-h)/2,w,h)}catch(e){}
-  $('draw').style.setProperty('--c',T[cur.t][0]);$('draw').showModal()};
+  $('draw').style.setProperty('--c',T[cur.t][0]);openUp('draw')};
 $('pad').onpointerdown=e=>{if(pen!=null||e.button)return;e.preventDefault();$('drawMsg').textContent='';pen=e.pointerId;try{$('pad').setPointerCapture(pen)}catch(x){}mark();at=spot(e);dab(at)};
 $('pad').onpointermove=e=>{if(e.pointerId==pen)dab(spot(e))};
 $('pad').onpointerup=$('pad').onpointercancel=e=>{if(e.pointerId==pen)pen=null};
@@ -373,7 +526,7 @@ const ask=()=>{const have=ALL.filter(p=>img(p.n)),photo=have.length>=3,last=q;
   $('quiz').style.setProperty('--c','#ffd21f');$('score').textContent=`맞힌 개수 ${good}`;
   $('ask').textContent=photo?`${q.name}, 어디 있을까?`:'잘 듣고 이름을 찾아봐!';
   $('opts').innerHTML=opts.map(p=>photo?`<button class="card" data-n="${p.n}" aria-label="보기 ${opts.indexOf(p)+1}">${pic(p)}</button>`:card(p)).join('');askIt()};
-$('goQuiz').onclick=()=>{good=0;$('quiz').showModal();ask()};
+$('goQuiz').onclick=()=>{good=0;openUp('quiz');ask()};
 $('again').onclick=()=>askIt();$('skip').onclick=ask;
 $('opts').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||done)return;const p=by(b.dataset.n);pop(b);
   if(p==q){done=true;good++;$('score').textContent=`맞힌 개수 ${good}`;$('ask').textContent=`정답! ${p.name}!`;$('opts').querySelectorAll('.card').forEach(c=>{c.classList.toggle('no',c!=b);c.classList.toggle('yes',c==b)});ding([523,659,784,1047]);if(good%3==1)clap();setTimeout(()=>q==p&&done&&$('quiz').open&&say('right',p),380)}
@@ -382,7 +535,7 @@ $('opts').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||done)return;co
 // 부모님 설정
 const shrink=async f=>{const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,700/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,i.naturalWidth*k);c.height=Math.max(1,i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/webp',.86));if(!b)throw Error('encode');return b}finally{URL.revokeObjectURL(u)}};
 const saved=ok=>ok?'저장했어요.':'넣었지만 이 브라우저에는 저장되지 않아요. 창을 닫으면 사라져요.';
-$('goSet').onclick=()=>{drawVoice();$('set').showModal()};
+$('goSet').onclick=()=>{drawVoice();openUp('set')};
 const keepVoice=()=>{try{localStorage.setItem('voice3',JSON.stringify(opt))}catch(e){}};
 const drawVoice=()=>{$('styles').innerHTML=Object.entries(CAST).map(([c,n])=>`<button class="btn" data-v="${c}" aria-pressed="${c==opt.cast}">${n}</button>`).join('');
   for(const k of['pitch','rate'])$(k).value=opt[k];$('device').hidden=!!opt.cast;
